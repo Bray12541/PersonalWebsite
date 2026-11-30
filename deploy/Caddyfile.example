@@ -2,5 +2,13 @@
 # Caddy obtains and renews the HTTPS certificate automatically.
 profile.example.com {
 	encode zstd gzip
+
+	log {
+		output file C:/Caddy/access.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+	}
+
 	reverse_proxy 127.0.0.1:3000
 }

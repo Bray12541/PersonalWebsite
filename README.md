@@ -158,7 +158,16 @@ match, use section 4 instead.
    IPv4, TTL Automatic (or 1 min while testing). Keep the domain on Namecheap
    BasicDNS; do not change nameservers.
 3. If the ISP changes the public IP, enable **Dynamic DNS** in the same Advanced DNS
-   tab and update the A record when it changes. A stale record breaks HTTPS.
+   tab and copy its password. Save the password alone in a local file such as
+   `C:\Caddy\namecheap-ddns.secret` (never in this repository), then test the updater:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\deploy\update-namecheap-ddns.ps1 `
+  -HostName profile -Domain example.com -PasswordFile C:\Caddy\namecheap-ddns.secret
+```
+
+   Schedule that command every 15 minutes in Task Scheduler. It only calls Namecheap
+   when the public IPv4 changes.
 
 #### Router and firewall
 
@@ -191,18 +200,27 @@ C:\Caddy\caddy.exe run --config C:\Caddy\Caddyfile
 
 ```powershell
 sc.exe create caddy start= auto binPath= "C:\Caddy\caddy.exe run --config C:\Caddy\Caddyfile"
+sc.exe failure caddy reset= 86400 actions= restart/5000/restart/5000/restart/5000
 sc.exe start caddy
 ```
 
-   Or use Task Scheduler at logon with the same command.
+   Caddy writes access logs to `C:\Caddy\access.log`. You can also use Task
+   Scheduler at logon with the same command.
 
 #### App
 
 1. Set `APP_URL="https://profile.example.com"` in `.env` and restart the Next.js
    server. Set the Discord redirect to
    `https://profile.example.com/admin/discord/callback`.
-2. Keep PostgreSQL, Next.js and Caddy running. Set Windows **Power & sleep** to
-   **Never** while plugged in.
+2. Start everything at boot:
+   - PostgreSQL as a Windows service, or Docker with `--restart unless-stopped`.
+   - Next.js with Task Scheduler → **At startup** → **Run whether user is logged on
+     or not**. Program: the full path printed by `where bun`; arguments:
+     `run start -- -H 127.0.0.1 -p 3000`; start in: this repository.
+   - Caddy as the service above.
+
+   Caddy can start before Next.js; it returns 502 until the app is listening. Set
+   Windows **Power & sleep** to **Never** while plugged in.
 3. Test from a phone with Wi-Fi off. If DNS resolves but HTTPS fails, check the router
    WAN IP, both port forwards, Windows Firewall and the Caddy output. Let's Encrypt
    needs ports 80/443 reachable.
