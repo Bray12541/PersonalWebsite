@@ -140,87 +140,96 @@ automatically (as a Windows service, or with Docker's restart policy).
 that exact URL. Binding to `127.0.0.1` keeps the site on this computer: it avoids a
 Windows Firewall prompt and does not expose the admin port to your network.
 
-### 3. A public URL without renting a server
+### 3. A domain at Namecheap (direct HTTPS)
 
-Keep the app running locally and put a tunnel in front of it:
+This serves the app straight from this PC, using Namecheap for DNS and Caddy for
+HTTPS. It needs a public IPv4 address, access to the router, and two forwarded ports.
 
-```bash
-cloudflared tunnel --url http://127.0.0.1:3000
-```
-
-Cloudflare prints an `https://…trycloudflare.com` URL. Set `APP_URL` to that exact URL,
-restart the app, and add `${APP_URL}/admin/discord/callback` to the Discord app. The
-quick tunnel URL changes each time it starts; use the named tunnel in section 4 for a
-stable address. Your PC and the tunnel must stay running for the site and live
-telemetry to work.
-
-### 4. A domain registered at Namecheap
-
-A Cloudflare Tunnel can serve your own hostname only when the domain is active in a
-Cloudflare account. You keep the domain registered and renewed at Namecheap; you are
-only changing its nameservers, so Cloudflare becomes the DNS provider.
+First confirm the router's WAN/internet address. If it matches your public IPv4 and is
+not in `100.64.0.0/10` or a private range, port forwarding will work. If it does not
+match, use section 4 instead.
 
 #### DNS
 
-1. In Cloudflare, choose **Add a site**, enter the domain and pick the Free plan.
-   Cloudflare scans the current DNS records. If the domain already has email or other
-   services, check that their MX/TXT records were imported before continuing. If
-   DNSSEC is enabled at Namecheap, disable it there first: Cloudflare cannot activate
-   the zone while the old DS record is still published.
-2. Cloudflare gives you two nameservers, for example `ada.ns.cloudflare.com` and
-   `bob.ns.cloudflare.com`. In Namecheap go to **Domain List → Manage → Nameservers**,
-   choose **Custom DNS**, enter both nameservers and save. Wait until Cloudflare shows
-   the zone as **Active**; this usually takes minutes, but can take up to 24 hours.
-   From then on, manage records in Cloudflare, not in Namecheap's Advanced DNS.
-3. New Namecheap domains often come with a URL-redirect record on `@` and a `www`
-   CNAME to `parkingpage.namecheap.com`. If Cloudflare imported those, delete the
-   parking records for the hostname you plan to use; otherwise the tunnel route and
-   the old record will collide.
+1. Namecheap → **Domain List → Manage → Advanced DNS**. Delete any parking URL
+   redirect on `@` and the `www` CNAME to `parkingpage.namecheap.com` for the
+   hostname you plan to use.
+2. Add an **A Record**: host `profile` (or `@` for the bare domain), value your public
+   IPv4, TTL Automatic (or 1 min while testing). Keep the domain on Namecheap
+   BasicDNS; do not change nameservers.
+3. If the ISP changes the public IP, enable **Dynamic DNS** in the same Advanced DNS
+   tab and update the A record when it changes. A stale record breaks HTTPS.
 
-> **HTTPS first:** in Cloudflare open **SSL/TLS → Overview** and leave the mode on
-> **Automatic SSL/TLS**; never set it to **Off**. Under **SSL/TLS → Edge
-> Certificates**, enable **Always Use HTTPS** and wait until **Universal SSL** is
-> Active. The production session cookie is `Secure`, so signing in over plain
-> `http://` will look broken even though the profile loads.
+#### Router and firewall
 
-#### Tunnel
+1. Give this PC a DHCP reservation for its LAN address in the router.
+2. Forward external TCP **80** and **443** to that LAN address, ports 80 and 443. Do
+   not forward 3000; only Caddy should be public.
+3. Allow inbound TCP 80/443 in Windows Firewall for Caddy when prompted, or run this
+   from an elevated PowerShell:
 
-1. In Cloudflare go to **Networking → Tunnels → Create a tunnel**. If that menu is not
-   present, use **Zero Trust → Networks → Tunnels** (Cloudflare may ask you to choose
-   a team name first; the free plan is enough). Choose **Cloudflared**, name it
-   `personal`.
-2. Download `cloudflared.exe` if the dashboard does not do it for you and put it in a
-   permanent folder such as `C:\Cloudflared\bin`; install the service from there so
-   Windows does not point at your Downloads folder. Follow the install command
-   Cloudflare shows. For a tunnel that starts with Windows, run
-   `cloudflared.exe service install <TOKEN>` from an elevated PowerShell. The token is
-   a secret: do not put it in this repository or in `.env`.
-3. Open the tunnel, choose **Routes → Add route → Published application**, and add a
-   subdomain such as `profile` or `www` on your domain. Set the service URL to
-   `http://127.0.0.1:3000`. Cloudflare creates the proxied DNS record for you. A
-   subdomain is the least surprising first setup; if you also want the bare domain,
-   add a second route and redirect one hostname to the other.
+```powershell
+New-NetFirewallRule -DisplayName "Caddy HTTP/HTTPS" -Direction Inbound -Protocol TCP -LocalPort 80,443 -Action Allow
+```
+
+#### Caddy
+
+1. Download the Windows amd64 `caddy.exe` from
+   [caddyserver.com/download](https://caddyserver.com/download) and put it at
+   `C:\Caddy\caddy.exe`.
+2. Copy `deploy/Caddyfile.example` to `C:\Caddy\Caddyfile` and replace
+   `profile.example.com` with the hostname from the A record.
+3. Start it:
+
+```powershell
+C:\Caddy\caddy.exe run --config C:\Caddy\Caddyfile
+```
+
+   Caddy obtains a Let's Encrypt certificate and redirects HTTP to HTTPS. Check the
+   output on the first run for certificate errors.
+4. To start it automatically, create a Windows service from an elevated PowerShell:
+
+```powershell
+sc.exe create caddy start= auto binPath= "C:\Caddy\caddy.exe run --config C:\Caddy\Caddyfile"
+sc.exe start caddy
+```
+
+   Or use Task Scheduler at logon with the same command.
 
 #### App
 
-1. Set `APP_URL` to that exact HTTPS hostname, for example
-   `APP_URL="https://profile.example.com"`, restart the app, and add
-   `https://profile.example.com/admin/discord/callback` as a redirect URL in the
-   Discord developer portal. Then open the HTTPS URL; the admin is at `/admin`.
-2. Keep three things running: PostgreSQL, the Next.js server (Task Scheduler) and the
-   `cloudflared` Windows service. Your PC must stay on; set Windows **Power & sleep**
-   to **Never** while plugged in, or the tunnel and telemetry stop overnight.
-   Cloudflare terminates TLS, so you do not need certificates, port forwarding or a
-   firewall rule for port 3000.
+1. Set `APP_URL="https://profile.example.com"` in `.env` and restart the Next.js
+   server. Set the Discord redirect to
+   `https://profile.example.com/admin/discord/callback`.
+2. Keep PostgreSQL, Next.js and Caddy running. Set Windows **Power & sleep** to
+   **Never** while plugged in.
+3. Test from a phone with Wi-Fi off. If DNS resolves but HTTPS fails, check the router
+   WAN IP, both port forwards, Windows Firewall and the Caddy output. Let's Encrypt
+   needs ports 80/443 reachable.
 
-If you add both the apex and `www`, choose one as the canonical `APP_URL` and redirect
-the other to it in Cloudflare. Sessions and the Discord callback are host-scoped, so
-opening the site on a different hostname than `APP_URL` will not share a login.
+Sessions are host-scoped. Use one canonical hostname in `APP_URL` and open that exact
+hostname; `www` and the bare domain are different origins.
 
-If you do not want to move the nameservers, a Cloudflare Tunnel cannot serve this
-domain directly. The alternatives are a tunnelling provider that supports custom
-domains, or port forwarding plus a DNS A record, which exposes your home IP and needs
-its own TLS termination.
+Only ports 80/443 are public; the admin still requires the owner password. Use a strong
+password, keep Windows and the app updated, and if you do not need remote admin,
+restrict `/admin` to your LAN or a VPN at the router or in Caddy.
+
+### 4. If port forwarding is not available
+
+If the router's WAN address is private/`100.64.0.0/10`, or the ISP blocks inbound
+80/443, a direct setup cannot work. Options:
+
+- A tunnel provider that allows your own domain, such as ngrok's paid Pay-as-you-go
+  plan. Add the CNAME it gives you at Namecheap, then run
+  `ngrok http --url=https://profile.example.com 3000`. Custom domains are not on
+  ngrok's free plan.
+- Tailscale Funnel (free) publishes the app at a `*.ts.net` hostname, not your own
+  domain. It is useful for a private test URL, but not for `APP_URL` on your domain.
+- Ask the ISP for a public IPv4 address, or use inbound IPv6 if the router supports
+  it. Either way you still need firewall rules and HTTPS.
+
+A tunnel on your own domain is a paid service; direct port forwarding is the free
+option and is what section 3 sets up.
 
 ## Environment
 
@@ -348,5 +357,5 @@ Put it behind a TLS-terminating reverse proxy (Caddy, nginx) and point
 `DATABASE_URL` at a persistent PostgreSQL instance. `APP_URL` should be the public
 HTTPS origin so metadata and Open Graph URLs resolve. The telemetry panel reports the
 machine running this process, so deploy it on the host whose specs and usage you want
-to show. On a home PC, the Cloudflare Tunnel in **Hosting it yourself → 4** replaces
-the reverse proxy and avoids opening a port.
+to show. On a home PC, the Namecheap + Caddy setup in **Hosting it yourself → 3**
+replaces the reverse proxy and keeps the app on your own network.
