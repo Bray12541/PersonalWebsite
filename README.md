@@ -160,6 +160,8 @@ A Cloudflare Tunnel can serve your own hostname only when the domain is active i
 Cloudflare account. You keep the domain registered and renewed at Namecheap; you are
 only changing its nameservers, so Cloudflare becomes the DNS provider.
 
+#### DNS
+
 1. In Cloudflare, choose **Add a site**, enter the domain and pick the Free plan.
    Cloudflare scans the current DNS records. If the domain already has email or other
    services, check that their MX/TXT records were imported before continuing. If
@@ -170,36 +172,42 @@ only changing its nameservers, so Cloudflare becomes the DNS provider.
    choose **Custom DNS**, enter both nameservers and save. Wait until Cloudflare shows
    the zone as **Active**; this usually takes minutes, but can take up to 24 hours.
    From then on, manage records in Cloudflare, not in Namecheap's Advanced DNS.
-
-> **HTTPS first:** in Cloudflare open **SSL/TLS → Overview** and leave the mode on
-> **Automatic SSL/TLS** (or **Full** if you have an origin certificate); never set it
-> to **Off**. Under **SSL/TLS → Edge Certificates**, enable **Always Use HTTPS** and
-> wait until **Universal SSL** is Active. The production session cookie is `Secure`,
-> so signing in over plain `http://` will look broken even though the profile loads.
-
 3. New Namecheap domains often come with a URL-redirect record on `@` and a `www`
    CNAME to `parkingpage.namecheap.com`. If Cloudflare imported those, delete the
    parking records for the hostname you plan to use; otherwise the tunnel route and
    the old record will collide.
-4. In Cloudflare go to **Networking → Tunnels → Create a tunnel**. If that menu is not
+
+> **HTTPS first:** in Cloudflare open **SSL/TLS → Overview** and leave the mode on
+> **Automatic SSL/TLS**; never set it to **Off**. Under **SSL/TLS → Edge
+> Certificates**, enable **Always Use HTTPS** and wait until **Universal SSL** is
+> Active. The production session cookie is `Secure`, so signing in over plain
+> `http://` will look broken even though the profile loads.
+
+#### Tunnel
+
+1. In Cloudflare go to **Networking → Tunnels → Create a tunnel**. If that menu is not
    present, use **Zero Trust → Networks → Tunnels** (Cloudflare may ask you to choose
    a team name first; the free plan is enough). Choose **Cloudflared**, name it
-   `personal`. Download `cloudflared.exe` if the dashboard does not do it for you and
-   put it in a permanent folder such as `C:\Cloudflared\bin`; install the service from
-   there so Windows does not point at your Downloads folder. Follow the install
-   command Cloudflare shows. For a tunnel that starts with Windows, run
+   `personal`.
+2. Download `cloudflared.exe` if the dashboard does not do it for you and put it in a
+   permanent folder such as `C:\Cloudflared\bin`; install the service from there so
+   Windows does not point at your Downloads folder. Follow the install command
+   Cloudflare shows. For a tunnel that starts with Windows, run
    `cloudflared.exe service install <TOKEN>` from an elevated PowerShell. The token is
    a secret: do not put it in this repository or in `.env`.
-5. Open the tunnel, choose **Routes → Add route → Published application**, and add a
+3. Open the tunnel, choose **Routes → Add route → Published application**, and add a
    subdomain such as `profile` or `www` on your domain. Set the service URL to
    `http://127.0.0.1:3000`. Cloudflare creates the proxied DNS record for you. A
    subdomain is the least surprising first setup; if you also want the bare domain,
    add a second route and redirect one hostname to the other.
-6. Set `APP_URL` to that exact HTTPS hostname, for example
+
+#### App
+
+1. Set `APP_URL` to that exact HTTPS hostname, for example
    `APP_URL="https://profile.example.com"`, restart the app, and add
    `https://profile.example.com/admin/discord/callback` as a redirect URL in the
    Discord developer portal. Then open the HTTPS URL; the admin is at `/admin`.
-7. Keep three things running: PostgreSQL, the Next.js server (Task Scheduler) and the
+2. Keep three things running: PostgreSQL, the Next.js server (Task Scheduler) and the
    `cloudflared` Windows service. Your PC must stay on; set Windows **Power & sleep**
    to **Never** while plugged in, or the tunnel and telemetry stop overnight.
    Cloudflare terminates TLS, so you do not need certificates, port forwarding or a
@@ -208,18 +216,6 @@ only changing its nameservers, so Cloudflare becomes the DNS provider.
 If you add both the apex and `www`, choose one as the canonical `APP_URL` and redirect
 the other to it in Cloudflare. Sessions and the Discord callback are host-scoped, so
 opening the site on a different hostname than `APP_URL` will not share a login.
-
-If login or admin forms report an `Invalid Server Actions request` after the tunnel
-is live, add the public hostname to `next.config.ts` and rebuild:
-
-```ts
-experimental: {
-  serverActions: { allowedOrigins: ["profile.example.com"] },
-},
-```
-
-This should not normally be needed because Cloudflare Tunnel preserves the public
-Host header, but it is the fix if a proxy rewrites it.
 
 If you do not want to move the nameservers, a Cloudflare Tunnel cannot serve this
 domain directly. The alternatives are a tunnelling provider that supports custom
