@@ -91,11 +91,21 @@ Use a local PostgreSQL 14+ server, or Docker:
 
 ```bash
 docker run --name personal-db \
+  --restart unless-stopped \
   -e POSTGRES_PASSWORD=postgres \
   -e POSTGRES_DB=personal \
   -p 5432:5432 \
   -v personal-pg:/var/lib/postgresql/data \
   -d postgres:16
+```
+
+This creates a fresh database. If you already have a Personal database (for example
+the embedded development one), point `DATABASE_URL` at that database instead, or dump
+and restore it before running the migration:
+
+```bash
+pg_dump "postgresql://postgres:postgres@localhost:55432/personal" > personal.sql
+psql "postgresql://postgres:postgres@localhost:5432/personal" < personal.sql
 ```
 
 Set `DATABASE_URL` in `.env` to that database, then create the tables and owner:
@@ -110,7 +120,9 @@ and change it from **Admin → Account**.
 
 ### 2. Build and run
 
-Install Bun from [bun.sh](https://bun.sh) (the app also runs on Node 20+), then:
+Install Bun from [bun.sh](https://bun.sh) (the app also runs on Node 20+). Use that
+installed copy for hosting, not the one bundled inside Freebuff: run `where bun` and
+use the full path in Task Scheduler. Then:
 
 ```bash
 bun install
@@ -118,13 +130,15 @@ bun run build
 bun run start -- -H 127.0.0.1 -p 3000
 ```
 
-Open `http://127.0.0.1:3000`. Keep that terminal open, or create a Windows Task
-Scheduler task set to **At log on** with the same command and **Start in** set to this
-folder. PostgreSQL should also start automatically (as a Windows service, or with
-Docker's restart policy).
+Open `http://localhost:3000` (the `127.0.0.1` above is only the listen address). Keep
+that terminal open, or create a Windows Task Scheduler task set to **At log on** with
+the same command and **Start in** set to this folder. PostgreSQL should also start
+automatically (as a Windows service, or with Docker's restart policy).
 
-Bind to `127.0.0.1` while the site is only for this computer: it avoids a Windows
-Firewall prompt and does not expose the admin port to your network.
+`APP_URL` must be the URL you actually open. `.env.example` uses
+`http://localhost:3000`; if you open `http://127.0.0.1:3000` instead, set `APP_URL` to
+that exact URL. Binding to `127.0.0.1` keeps the site on this computer: it avoids a
+Windows Firewall prompt and does not expose the admin port to your network.
 
 ### 3. A public URL without renting a server
 

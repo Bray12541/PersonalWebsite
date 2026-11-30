@@ -5,10 +5,10 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function GET() {
-  // The panel polls every 2.5s; 120 requests a minute leaves room for several
-  // open tabs. A single process-wide bucket cannot be bypassed with a spoofed
+  // The panel polls every 2.5s. 600 requests a minute leaves room for many
+  // open tabs; a single process-wide bucket cannot be bypassed with a spoofed
   // forwarding header, and the 2.5s sample cache bounds GPU work anyway.
-  const limit = consumeRateLimit("system:global", 1_200, 10 * 60 * 1_000);
+  const limit = consumeRateLimit("system:global", 6_000, 10 * 60 * 1_000);
 
   if (!limit.allowed) {
     return Response.json(
