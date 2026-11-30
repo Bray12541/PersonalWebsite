@@ -145,7 +145,7 @@ Windows Firewall prompt and does not expose the admin port to your network.
 This serves the app straight from this PC, using Namecheap for DNS and Caddy for
 HTTPS. It needs a public IPv4 address, access to the router, and two forwarded ports.
 A public A record publishes your home IP, and the public profile shows live machine
-telemetry. If you do not want that exposure, use section 4 instead.
+telemetry. Section 4 avoids the home IP but still publishes the telemetry.
 
 First confirm the router's WAN/internet address. If it matches your public IPv4 and is
 not in `100.64.0.0/10` or a private range, port forwarding will work. If it does not
@@ -157,9 +157,11 @@ match, use section 4 instead.
    redirect on `@` and the `www` CNAME to `parkingpage.namecheap.com` for the
    hostname you plan to use.
 2. Add an **A + Dynamic DNS Record** (or a plain **A Record** if your IP is static):
-   host `profile` (or `@` for the bare domain), value your public IPv4, TTL Automatic
-   (or 1 min while testing). Keep the domain on Namecheap BasicDNS; do not change
-   nameservers.
+   host `profile`, `www`, or `@` for the bare domain, value your public IPv4, TTL
+   Automatic (or 1 min while testing). Enter the host and domain exactly as Namecheap
+   lists them; its API is case-sensitive. Keep the domain on Namecheap BasicDNS; do
+   not change nameservers. Use one hostname: if you want both the apex and `www`, make
+   one canonical and redirect the other.
 3. If the ISP changes the public IP, enable **Dynamic DNS** in the same Advanced DNS
    tab and copy its password. Save the password alone in a local file such as
    `C:\Caddy\namecheap-ddns.secret` (never in this repository), then test the updater:
@@ -226,9 +228,9 @@ sc.exe start caddy
    **Never** while plugged in. See **Start at boot** below for unattended startup.
 3. Test from a phone with Wi-Fi off. If DNS resolves but HTTPS fails, check the router
    WAN IP, both port forwards, Windows Firewall and the Caddy output. Let's Encrypt
-   needs ports 80/443 reachable. If only port 80 is blocked, Caddy can still issue the
-   certificate over 443; open `https://` directly, since the HTTP redirect will not
-   work.
+   needs port 80 or 443 reachable; Caddy normally serves over 443. If only port 80 is
+   blocked, it can still issue the certificate over 443, but HTTP visitors cannot be
+   redirected—open `https://` directly.
 
 #### Start at boot
 
@@ -394,5 +396,5 @@ Put it behind a TLS-terminating reverse proxy (Caddy, nginx) and point
 `DATABASE_URL` at a persistent PostgreSQL instance. `APP_URL` should be the public
 HTTPS origin so metadata and Open Graph URLs resolve. The telemetry panel reports the
 machine running this process, so deploy it on the host whose specs and usage you want
-to show. On a home PC, the Namecheap + Caddy setup in **Hosting it yourself → 3**
-replaces the reverse proxy and keeps the app on your own network.
+to show. On a home PC, the Namecheap + Caddy setup in **Hosting it yourself → 3** uses Caddy
+as that reverse proxy and keeps the app on your own network.
