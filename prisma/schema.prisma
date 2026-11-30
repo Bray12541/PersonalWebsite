@@ -1,0 +1,75 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Owner {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  profile      Profile?
+  sessions     Session[]
+
+  @@map("owners")
+}
+
+model Profile {
+  id              String       @id @default(cuid())
+  ownerId         String       @unique
+  displayName     String
+  headline        String?
+  bio             String?
+  avatarUrl       String?
+  bannerUrl       String?
+  location        String?
+  status          String?
+  accentColor     String       @default("#8b5cf6")
+  backgroundStyle String       @default("aurora")
+  glow            Boolean      @default(true)
+  showViews       Boolean      @default(true)
+  views           Int          @default(0)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  owner           Owner        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  links           SocialLink[]
+
+  @@map("profiles")
+}
+
+model SocialLink {
+  id        String   @id @default(cuid())
+  profileId String
+  platform  String
+  label     String?
+  url       String
+  visible   Boolean  @default(true)
+  position  Int      @default(0)
+  clicks    Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, position])
+  @@map("social_links")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  ownerId   String
+  userAgent String?
+  ipHash    String?
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  owner     Owner    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
