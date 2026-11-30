@@ -354,10 +354,8 @@ async function collectUsage(): Promise<SystemUsage> {
     cpu = sampleCpu();
   }
 
-  const [gpu, totalMemory] = await Promise.all([
-    readGpuUsage(),
-    Promise.resolve(os.totalmem()),
-  ]);
+  const gpu = await readGpuUsage();
+  const totalMemory = os.totalmem();
   const freeMemory = os.freemem();
   const usedMemory = Math.max(0, totalMemory - freeMemory);
 

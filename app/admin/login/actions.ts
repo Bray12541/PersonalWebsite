@@ -81,6 +81,7 @@ export async function signInAction(
     return { error: GENERIC_ERROR };
   }
 
+  clearRateLimit(`login:ip:${ip}`);
   clearRateLimit(`login:pair:${ip}:${emailKey}`);
   clearRateLimit(`login:email:${emailKey}`);
   await createSession(owner.id);

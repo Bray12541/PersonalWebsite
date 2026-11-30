@@ -70,24 +70,13 @@ export function browserOrigin(request: Request) {
 }
 
 /**
- * The redirect URL used for this request. Prefer APP_URL's origin when the
- * browser reached us on the same host (keeps scheme/proxy corrections), and
- * fall back to the browser origin when APP_URL is unset or points elsewhere.
+ * The origin used for the OAuth redirect. APP_URL is the origin registered in
+ * the Discord portal, so it must win even when the admin was opened on another
+ * host; otherwise the card, authorize request and token exchange can disagree.
+ * Only fall back to the browser origin when APP_URL is unset.
  */
 export function requestOrigin(request: Request) {
-  const currentOrigin = browserOrigin(request);
-  const configured = appOrigin();
-  if (!configured) return currentOrigin;
-
-  try {
-    if (new URL(configured).host === new URL(currentOrigin).host) {
-      return configured;
-    }
-  } catch {
-    return currentOrigin;
-  }
-
-  return currentOrigin;
+  return appOrigin() ?? browserOrigin(request);
 }
 
 /**

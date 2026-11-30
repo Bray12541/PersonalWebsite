@@ -4,24 +4,11 @@ import { getSystemUsage } from "@/lib/system";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-function requestIp(request: Request) {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
-  }
-
-  return request.headers.get("x-real-ip")?.trim() || "local";
-}
-
-export async function GET(request: Request) {
+export async function GET() {
   // The panel polls every 2.5s; 120 requests a minute leaves room for several
-  // open tabs while bounding how often a visitor can trigger a GPU probe.
-  const limit = consumeRateLimit(
-    `system:${requestIp(request)}`,
-    1_200,
-    10 * 60 * 1_000,
-  );
+  // open tabs. A single process-wide bucket cannot be bypassed with a spoofed
+  // forwarding header, and the 2.5s sample cache bounds GPU work anyway.
+  const limit = consumeRateLimit("system:global", 1_200, 10 * 60 * 1_000);
 
   if (!limit.allowed) {
     return Response.json(

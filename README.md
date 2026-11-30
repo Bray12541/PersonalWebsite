@@ -79,6 +79,71 @@ For a brand-new database during development you can also use:
 bun run db:migrate        # creates and applies a migration
 ```
 
+## Hosting it yourself
+
+Run the app on the computer whose specs you want the panel to show. It is a normal
+long-running Node process plus PostgreSQL; nothing needs to be hosted by a third
+party.
+
+### 1. Database
+
+Use a local PostgreSQL 14+ server, or Docker:
+
+```bash
+docker run --name personal-db \
+  -e POSTGRES_PASSWORD=postgres \
+  -e POSTGRES_DB=personal \
+  -p 5432:5432 \
+  -v personal-pg:/var/lib/postgresql/data \
+  -d postgres:16
+```
+
+Set `DATABASE_URL` in `.env` to that database, then create the tables and owner:
+
+```bash
+bun run db:deploy
+bun run db:seed
+```
+
+`db:seed` prints the generated owner password when `OWNER_PASSWORD` is unset. Save it
+and change it from **Admin → Account**.
+
+### 2. Build and run
+
+Install Bun from [bun.sh](https://bun.sh) (the app also runs on Node 20+), then:
+
+```bash
+bun install
+bun run build
+bun run start -- -H 127.0.0.1 -p 3000
+```
+
+Open `http://127.0.0.1:3000`. Keep that terminal open, or create a Windows Task
+Scheduler task set to **At log on** with the same command and **Start in** set to this
+folder. PostgreSQL should also start automatically (as a Windows service, or with
+Docker's restart policy).
+
+Bind to `127.0.0.1` while the site is only for this computer: it avoids a Windows
+Firewall prompt and does not expose the admin port to your network.
+
+### 3. A public URL without renting a server
+
+Keep the app running locally and put a tunnel in front of it:
+
+```bash
+cloudflared tunnel --url http://127.0.0.1:3000
+```
+
+Cloudflare prints an `https://…trycloudflare.com` URL. Set `APP_URL` to that exact URL,
+restart the app, and add `${APP_URL}/admin/discord/callback` to the Discord app. The
+quick tunnel URL changes each time it starts; use a named tunnel with your own domain
+for a stable address. Your PC and the tunnel must stay running for the site and live
+telemetry to work.
+
+`APP_URL` must match the origin you open in the browser exactly, including the scheme
+and hostname: sessions are host-scoped and the Discord redirect is built from
+`APP_URL`.
+
 ## Environment
 
 | Variable         | Required | Purpose                                                        |
@@ -98,9 +163,12 @@ client id and secret into `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET`, and res
 server. Then open **Admin → Profile** and press **Connect Discord**; while the credentials
 are missing, that card shows the exact redirect URL to register instead.
 
-Set `APP_URL` to the origin you actually open the admin on: sessions are host-scoped, so
-connecting from a different host (for example `127.0.0.1` instead of `localhost`) lands
-back signed out.
+Set `APP_URL` to the exact origin you actually open the admin on. The redirect URL is
+always built from `APP_URL` when it is set, so the card, the authorize request and the
+token exchange all use the value registered in Discord. Sessions are host-scoped: if
+the flow finishes on a different host (for example `127.0.0.1` instead of `localhost`),
+the browser arrives without its admin cookie and you will be signed out. When `APP_URL`
+is unset, the current request origin is used instead.
 
 The app runs a standard authorization-code flow with the `identify` scope, reads your
 avatar and banner hashes from `/users/@me`, and writes the resulting CDN urls into
@@ -165,9 +233,10 @@ prisma/
 - Every admin page and mutation calls `requireOwner()` on the server. Layout guards
   are not the only check. Links are always mutated with an owner-scoped `where`
   clause, so an ID from another deployment cannot be touched.
-- Login is rate-limited per IP and per IP+email (6 attempts / 10 minutes) with a
-  generic error that does not reveal whether the account exists. Missing accounts
-  still pay the scrypt cost.
+- Login is rate-limited per IP, per IP+email and per email (6 attempts / 10
+  minutes), with a generic error that does not reveal whether the account exists.
+  The email bucket still applies if forwarding headers are spoofed. Missing accounts
+  still pay the scrypt cost. A successful login clears the buckets.
 - Changing a password revokes every other session. Signing out deletes the session
   row.
 - Security headers (`X-Frame-Options`, `nosniff`, referrer and permissions policies)
