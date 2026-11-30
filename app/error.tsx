@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 export default function PublicError({ reset }: { reset: () => void }) {
   return (
     <main className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-6 text-center">
-      <div className="aurora-field absolute inset-0 opacity-40" />
-      <div className="relative">
+      <div className="aurora-field aurora-drift absolute inset-0 opacity-40" />
+      <div className="motion-page relative">
         <p className="label-mono">Temporary error</p>
         <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight text-white">
           This page could not load

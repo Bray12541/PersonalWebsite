@@ -41,9 +41,12 @@ Passwords use scrypt via `lib/auth/password.ts`. Do not log credentials.
 - Use `components/ui/button.tsx` (`buttonVariants` for links), `Field`,
   `SubmitButton` and `FormMessage`. Every mutation shows a pending state and inline
   server errors.
-- Public profile must stay a server component; only the copy button, view beacon and
-  live telemetry panel are client components. Hardware detection is streamed in
-  behind Suspense so it never blocks the profile shell.
+- Public profile must stay a server component. The copy button, view beacon, live
+  system monitor and photo-dialog focus guard are the only client components.
+- The public page is a personal dashboard, not a developer portfolio or business
+  landing page. It renders a fixed Personal sidebar, a neon hero, About Me, Currently
+  Listening, My Setup, Photo Gallery and Currently Playing. The first gaming row feeds
+  Currently Playing; guestbook entries stay admin-only.
 - Respect `prefers-reduced-motion`.
 - Do not add sound, autoplay media or heavy animation libraries without need.
 

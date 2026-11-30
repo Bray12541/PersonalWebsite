@@ -20,24 +20,38 @@ model Owner {
 }
 
 model Profile {
-  id              String       @id @default(cuid())
-  ownerId         String       @unique
-  displayName     String
-  headline        String?
-  bio             String?
-  avatarUrl       String?
-  bannerUrl       String?
-  location        String?
-  status          String?
-  accentColor     String       @default("#8b5cf6")
-  backgroundStyle String       @default("aurora")
-  glow            Boolean      @default(true)
-  showViews       Boolean      @default(true)
-  views           Int          @default(0)
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
-  owner           Owner        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  links           SocialLink[]
+  id                   String           @id @default(cuid())
+  ownerId              String           @unique
+  displayName          String
+  headline             String?
+  bio                  String?
+  avatarUrl            String?
+  bannerUrl            String?
+  location             String?
+  status               String?
+  handle               String           @default("Personal")
+  interests            String           @default("Gaming, Music, Photography, Tech, Cars, Travel")
+  setupDetails         String           @default("PC: Custom Build\nGPU: NVIDIA RTX 3060 12GB\nCPU: Ryzen 7 5700G\nRAM: 32GB")
+  setupImageUrl        String           @default("/setup-pc.jpg")
+  setupLoads           String           @default("42, 58, 61")
+  currentGameImageUrl  String           @default("/gaming-cover.jpg")
+  nowPlayingTitle      String?
+  nowPlayingArtist     String?
+  nowPlayingArtworkUrl String?
+  nowPlayingUrl        String?
+  musicFavorites       String?
+  gamingFavorites      String?
+  accentColor          String           @default("#8b5cf6")
+  backgroundStyle      String           @default("aurora")
+  glow                 Boolean          @default(true)
+  showViews            Boolean          @default(true)
+  views                Int              @default(0)
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+  owner                Owner            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  links                SocialLink[]
+  galleryPhotos        GalleryPhoto[]
+  guestbookEntries     GuestbookEntry[]
 
   @@map("profiles")
 }
@@ -57,6 +71,35 @@ model SocialLink {
 
   @@index([profileId, position])
   @@map("social_links")
+}
+
+model GalleryPhoto {
+  id        String   @id @default(cuid())
+  profileId String
+  imageUrl  String
+  caption   String?
+  alt       String?
+  visible   Boolean  @default(true)
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, position])
+  @@map("gallery_photos")
+}
+
+model GuestbookEntry {
+  id        String   @id @default(cuid())
+  profileId String
+  name      String
+  message   String
+  approved  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, approved, createdAt])
+  @@map("guestbook_entries")
 }
 
 model Session {

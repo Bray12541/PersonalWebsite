@@ -19,6 +19,16 @@ const imageSource = z
   )
   .default("");
 
+const optionalUrl = z
+  .string()
+  .trim()
+  .max(2048, "That link is too long")
+  .refine(
+    (value) => value === "" || /^https?:\/\/[^\s]+$/i.test(value),
+    "Use a full link starting with https://",
+  )
+  .default("");
+
 export const profileSchema = z.object({
   displayName: z
     .string()
@@ -26,11 +36,41 @@ export const profileSchema = z.object({
     .min(1, "Add a display name")
     .max(48, "Keep the display name under 48 characters"),
   headline: optionalText(90, "Keep the headline under 90 characters"),
-  bio: optionalText(600, "Keep the bio under 600 characters"),
+  bio: optionalText(1200, "Keep the bio under 1200 characters"),
   avatarUrl: imageSource,
   bannerUrl: imageSource,
   location: optionalText(60, "Keep the location under 60 characters"),
   status: optionalText(60, "Keep the status under 60 characters"),
+  handle: z
+    .string()
+    .trim()
+    .min(1, "Add a handle")
+    .max(32, "Keep the handle under 32 characters")
+    .regex(/^[a-z0-9_.-]+$/i, "Use letters, numbers, dots, dashes or underscores"),
+  interests: optionalText(400, "Keep the interests under 400 characters"),
+  setupDetails: optionalText(
+    1000,
+    "Keep the setup details under 1000 characters",
+  ),
+  setupImageUrl: imageSource,
+  setupLoads: z
+    .string()
+    .trim()
+    .max(32, "Use three percentages like 42, 58, 61")
+    .refine(
+      (value) =>
+        value === "" ||
+        /^\d{1,3}(\s*,\s*\d{1,3}){2}$/.test(value),
+      "Use three percentages like 42, 58, 61",
+    )
+    .default("42, 58, 61"),
+  currentGameImageUrl: imageSource,
+  nowPlayingTitle: optionalText(80, "Keep the track title under 80 characters"),
+  nowPlayingArtist: optionalText(80, "Keep the artist under 80 characters"),
+  nowPlayingArtworkUrl: imageSource,
+  nowPlayingUrl: optionalUrl,
+  musicFavorites: optionalText(1200, "Keep the music list under 1200 characters"),
+  gamingFavorites: optionalText(1200, "Keep the gaming list under 1200 characters"),
   accentColor: z
     .string()
     .trim()
@@ -39,7 +79,6 @@ export const profileSchema = z.object({
   glow: z.boolean(),
   showViews: z.boolean(),
 });
-
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -90,6 +129,21 @@ export const linkSchema = z
       });
     }
   });
+
+export const galleryPhotoSchema = z.object({
+  imageUrl: z
+    .string()
+    .trim()
+    .min(1, "Add an image URL")
+    .max(2048, "That image URL is too long")
+    .refine(
+      (value) => value.startsWith("/") || /^https?:\/\/[^\s]+$/i.test(value),
+      "Use an https:// link or a path starting with /",
+    ),
+  caption: optionalText(120, "Keep the caption under 120 characters"),
+  alt: optionalText(160, "Keep the alt text under 160 characters"),
+  visible: z.boolean().default(true),
+});
 
 export const passwordSchema = z
   .object({

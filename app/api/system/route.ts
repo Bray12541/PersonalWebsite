@@ -5,9 +5,8 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function GET() {
-  // The panel polls every 2.5s. 600 requests a minute leaves room for many
-  // open tabs; a single process-wide bucket cannot be bypassed with a spoofed
-  // forwarding header, and the 2.5s sample cache bounds GPU work anyway.
+  // The gauges poll every few seconds. A single process-wide bucket cannot be
+  // bypassed with a spoofed forwarding header, and usage is cached briefly.
   const limit = consumeRateLimit("system:global", 6_000, 10 * 60 * 1_000);
 
   if (!limit.allowed) {

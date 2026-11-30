@@ -3,8 +3,8 @@ import Link from "next/link";
 export default function NotFound() {
   return (
     <main className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-6 text-center">
-      <div className="aurora-field absolute inset-0 opacity-50" />
-      <div className="relative">
+      <div className="aurora-field aurora-drift absolute inset-0 opacity-50" />
+      <div className="motion-page relative">
         <p className="label-mono">Error 404</p>
         <h1 className="mt-4 font-display text-4xl font-semibold tracking-tight text-white">
           This page does not exist

@@ -12,6 +12,10 @@ export const getPublicProfile = cache(async () => {
         where: { visible: true },
         orderBy: [{ position: "asc" }, { createdAt: "asc" }],
       },
+      galleryPhotos: {
+        where: { visible: true },
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+      },
     },
   });
 });
@@ -22,6 +26,12 @@ export async function getOwnerProfile(ownerId: string) {
     include: {
       links: {
         orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+      },
+      galleryPhotos: {
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+      },
+      guestbookEntries: {
+        orderBy: [{ approved: "asc" }, { createdAt: "desc" }],
       },
     },
   });

@@ -28,7 +28,7 @@ export default async function LoginPage() {
         />
       </div>
 
-      <div className="relative w-full max-w-[420px]">
+      <div className="motion-page relative w-full max-w-[420px]">
         <Link
           href="/"
           className="mb-6 inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.2em] text-white/35 transition hover:text-white/65"

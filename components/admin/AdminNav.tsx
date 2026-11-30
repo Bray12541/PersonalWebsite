@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  Images,
   LayoutDashboard,
   Link2,
+  MessagesSquare,
   ShieldCheck,
   UserRound,
 } from "lucide-react";
@@ -15,6 +17,8 @@ const ITEMS = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
   { href: "/admin/profile", label: "Profile", icon: UserRound },
   { href: "/admin/links", label: "Links", icon: Link2 },
+  { href: "/admin/gallery", label: "Gallery", icon: Images },
+  { href: "/admin/guestbook", label: "Guestbook", icon: MessagesSquare },
   { href: "/admin/account", label: "Account", icon: ShieldCheck },
 ];
 
@@ -30,7 +34,7 @@ export function AdminNav({ compact = false }: { compact?: boolean }) {
     <nav
       aria-label="Admin sections"
       className={cn(
-        compact ? "grid grid-cols-4 gap-1" : "flex flex-col gap-1",
+        compact ? "grid grid-cols-3 gap-1" : "flex flex-col gap-1",
       )}
     >
       {ITEMS.map((item) => {
@@ -54,7 +58,7 @@ export function AdminNav({ compact = false }: { compact?: boolean }) {
           >
             <Icon
               className={cn(
-                "h-4 w-4 shrink-0",
+                "admin-nav-icon h-4 w-4 shrink-0",
                 active ? "text-white/80" : "text-white/35",
               )}
               aria-hidden="true"

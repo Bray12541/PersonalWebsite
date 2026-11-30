@@ -3,7 +3,10 @@
 import {
   ArrowUpRight,
   Check,
+  Gamepad2,
+  Headphones,
   ImageIcon,
+  LayoutDashboard,
   Save,
   Sparkles,
   UserRound,
@@ -192,16 +195,36 @@ export function ProfileEditor({
               </Field>
             </div>
 
-            <Field label="Location" htmlFor="location" error={errors.location} optional>
-              <Input
-                id="location"
-                name="location"
-                value={values.location}
-                onChange={(event) => update("location", event.target.value)}
-                maxLength={60}
-                placeholder="Remote — worldwide"
-              />
-            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                label="Handle"
+                htmlFor="handle"
+                error={errors.handle}
+                meta="Shown as @handle"
+              >
+                <Input
+                  id="handle"
+                  name="handle"
+                  value={values.handle}
+                  onChange={(event) => update("handle", event.target.value)}
+                  maxLength={32}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="Personal"
+                />
+              </Field>
+
+              <Field label="Location" htmlFor="location" error={errors.location} optional>
+                <Input
+                  id="location"
+                  name="location"
+                  value={values.location}
+                  onChange={(event) => update("location", event.target.value)}
+                  maxLength={60}
+                  placeholder="Remote — worldwide"
+                />
+              </Field>
+            </div>
 
             <DiscordSetup
               configured={discordConfigured}
@@ -212,25 +235,254 @@ export function ProfileEditor({
 
         <Section
           icon={ImageIcon}
-          title="Bio"
-          description="A short introduction. Line breaks are preserved."
+          title="About me"
+          description="A longer introduction for the About section. Line breaks are preserved."
         >
           <Field
-            label="About you"
+            label="About me"
             htmlFor="bio"
             error={errors.bio}
-            meta={`${values.bio.length}/600`}
+            meta={`${values.bio.length}/1200`}
           >
             <Textarea
               id="bio"
               name="bio"
               value={values.bio}
               onChange={(event) => update("bio", event.target.value)}
-              maxLength={600}
+              maxLength={1200}
               rows={7}
-              placeholder="A few sentences about the work you do and what you are building."
+              placeholder="A few sentences about who you are, what you care about, and what this page is for."
             />
           </Field>
+        </Section>
+
+        <Section
+          icon={LayoutDashboard}
+          title="Dashboard cards"
+          description="Interests and setup notes for the public cards. Live CPU, GPU and memory readings come from the host; the saved percentages are the offline fallback."
+        >
+          <div className="space-y-5">
+            <Field
+              label="Interests"
+              htmlFor="interests"
+              error={errors.interests}
+              meta="Comma separated; first six show"
+            >
+              <Input
+                id="interests"
+                name="interests"
+                value={values.interests}
+                onChange={(event) => update("interests", event.target.value)}
+                maxLength={400}
+                placeholder="Gaming, Music, Photography, Tech"
+              />
+            </Field>
+
+            <Field
+              label="Setup details"
+              htmlFor="setupDetails"
+              error={errors.setupDetails}
+              meta={`${values.setupDetails.length}/1000`}
+            >
+              <Textarea
+                id="setupDetails"
+                name="setupDetails"
+                value={values.setupDetails}
+                onChange={(event) => update("setupDetails", event.target.value)}
+                maxLength={1000}
+                rows={5}
+                placeholder={"PC: Custom Build\nGPU: NVIDIA RTX 3060 12GB\nCPU: Ryzen 7 5700G\nRAM: 32GB"}
+              />
+            </Field>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                label="Setup image URL"
+                htmlFor="setupImageUrl"
+                error={errors.setupImageUrl}
+                meta="Image link or path"
+              >
+                <Input
+                  id="setupImageUrl"
+                  name="setupImageUrl"
+                  value={values.setupImageUrl}
+                  onChange={(event) =>
+                    update("setupImageUrl", event.target.value)
+                  }
+                  placeholder="/setup-pc.jpg"
+                  autoComplete="off"
+                />
+              </Field>
+
+              <Field
+                label="Fallback usage"
+                htmlFor="setupLoads"
+                error={errors.setupLoads}
+                meta="CPU, GPU, RAM — used if live telemetry is offline"
+              >
+                <Input
+                  id="setupLoads"
+                  name="setupLoads"
+                  value={values.setupLoads}
+                  onChange={(event) => update("setupLoads", event.target.value)}
+                  maxLength={32}
+                  inputMode="numeric"
+                  placeholder="42, 58, 61"
+                  autoComplete="off"
+                />
+              </Field>
+            </div>
+          </div>
+        </Section>
+
+        <Section
+          icon={Headphones}
+          title="Currently listening"
+          description="The record or song in the listening panel. Leave the title blank to show an idle state."
+        >
+          <div className="space-y-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                label="Track title"
+                htmlFor="nowPlayingTitle"
+                error={errors.nowPlayingTitle}
+                optional
+              >
+                <Input
+                  id="nowPlayingTitle"
+                  name="nowPlayingTitle"
+                  value={values.nowPlayingTitle}
+                  onChange={(event) =>
+                    update("nowPlayingTitle", event.target.value)
+                  }
+                  maxLength={80}
+                  placeholder="Heaven or Las Vegas"
+                />
+              </Field>
+
+              <Field
+                label="Artist"
+                htmlFor="nowPlayingArtist"
+                error={errors.nowPlayingArtist}
+                optional
+              >
+                <Input
+                  id="nowPlayingArtist"
+                  name="nowPlayingArtist"
+                  value={values.nowPlayingArtist}
+                  onChange={(event) =>
+                    update("nowPlayingArtist", event.target.value)
+                  }
+                  maxLength={80}
+                  placeholder="Cocteau Twins"
+                />
+              </Field>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                label="Artwork URL"
+                htmlFor="nowPlayingArtworkUrl"
+                error={errors.nowPlayingArtworkUrl}
+                meta="Image link or path"
+              >
+                <Input
+                  id="nowPlayingArtworkUrl"
+                  name="nowPlayingArtworkUrl"
+                  value={values.nowPlayingArtworkUrl}
+                  onChange={(event) =>
+                    update("nowPlayingArtworkUrl", event.target.value)
+                  }
+                  placeholder="/gallery/vinyl.jpg"
+                  autoComplete="off"
+                />
+              </Field>
+
+              <Field
+                label="Listen URL"
+                htmlFor="nowPlayingUrl"
+                error={errors.nowPlayingUrl}
+                optional
+              >
+                <Input
+                  id="nowPlayingUrl"
+                  name="nowPlayingUrl"
+                  value={values.nowPlayingUrl}
+                  onChange={(event) =>
+                    update("nowPlayingUrl", event.target.value)
+                  }
+                  placeholder="https://open.spotify.com/..."
+                  autoComplete="off"
+                />
+              </Field>
+            </div>
+          </div>
+        </Section>
+
+        <Section
+          icon={Gamepad2}
+          title="Music / gaming"
+          description="The first gaming row becomes the Currently Playing card on the public page. Put one item per line, using “Title — detail” for the small subtitle."
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label="On repeat"
+              htmlFor="musicFavorites"
+              error={errors.musicFavorites}
+              meta={`${values.musicFavorites.length}/1200`}
+            >
+              <Textarea
+                id="musicFavorites"
+                name="musicFavorites"
+                value={values.musicFavorites}
+                onChange={(event) =>
+                  update("musicFavorites", event.target.value)
+                }
+                maxLength={1200}
+                rows={6}
+                placeholder={"Cocteau Twins — Heaven or Las Vegas\nMen I Trust — Oncle Jazz\nThe Midnight — Endless Summer"}
+              />
+            </Field>
+
+            <Field
+              label="In rotation"
+              htmlFor="gamingFavorites"
+              error={errors.gamingFavorites}
+              meta={`${values.gamingFavorites.length}/1200`}
+            >
+              <Textarea
+                id="gamingFavorites"
+                name="gamingFavorites"
+                value={values.gamingFavorites}
+                onChange={(event) =>
+                  update("gamingFavorites", event.target.value)
+                }
+                maxLength={1200}
+                rows={6}
+                placeholder={"Elden Ring — still wandering\nHades II — one more run\nCyberpunk 2077 — night city walks"}
+              />
+            </Field>
+          </div>
+
+          <div className="mt-4">
+            <Field
+              label="Currently Playing cover URL"
+              htmlFor="currentGameImageUrl"
+              error={errors.currentGameImageUrl}
+              meta="Image link or path"
+            >
+              <Input
+                id="currentGameImageUrl"
+                name="currentGameImageUrl"
+                value={values.currentGameImageUrl}
+                onChange={(event) =>
+                  update("currentGameImageUrl", event.target.value)
+                }
+                placeholder="/gaming-cover.jpg"
+                autoComplete="off"
+              />
+            </Field>
+          </div>
         </Section>
 
         <Section
@@ -287,7 +539,7 @@ export function ProfileEditor({
                           "h-6 w-6 rounded-full border transition",
                           selected
                             ? "border-white/80 ring-2 ring-white/25 ring-offset-2 ring-offset-[#08090e]"
-                            : "border-white/15 hover:scale-110",
+                            : "motion-hover-scale border-white/15",
                         )}
                         style={{ backgroundColor: preset.value }}
                       />
@@ -369,7 +621,7 @@ export function ProfileEditor({
                 <Switch
                   name="showViews"
                   label="Show view count"
-                  description="Display profile views in the footer."
+                  description="Display profile views as a hero tag."
                   checked={values.showViews}
                   onCheckedChange={(checked) => update("showViews", checked)}
                 />

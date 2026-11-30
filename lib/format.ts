@@ -1,26 +1,3 @@
-export function compactCpuName(model: string) {
-  return model
-    .replace(/\((?:R|TM)\)/gi, "")
-    .replace(/\s+with\s+Radeon\b.*$/i, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-export function compactBoardName(board: string | null) {
-  if (!board) return null;
-
-  return board
-    .replace(/Micro-Star International Co\.,? Ltd\.?/i, "MSI")
-    .replace(/ASUSTeK COMPUTER INC\.?/i, "ASUS")
-    .replace(/Gigabyte Technology Co\.,? Ltd\.?/i, "Gigabyte")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-export function compactOsName(name: string) {
-  return name.replace(/^Microsoft\s+/i, "").trim();
-}
-
 export function formatDate(date: Date) {
   return new Intl.DateTimeFormat("en-US", {
     month: "short",

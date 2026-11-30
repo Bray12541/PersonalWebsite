@@ -2,6 +2,7 @@ import { ArrowUpRight, LogOut } from "lucide-react";
 import Link from "next/link";
 
 import { AdminNav } from "@/components/admin/AdminNav";
+import { AdminPageTransition } from "@/components/admin/AdminPageTransition";
 import { signOutAction } from "@/app/admin/actions";
 import { SubmitButton } from "@/components/ui/submit-button";
 
@@ -61,7 +62,7 @@ export function AdminShell({
   return (
     <div className="admin-backdrop min-h-dvh">
       <div className="lg:grid lg:min-h-dvh lg:grid-cols-[264px_minmax(0,1fr)]">
-        <aside className="sticky top-0 hidden h-dvh flex-col border-r border-white/[0.06] px-5 py-6 lg:flex">
+        <aside className="motion-nav sticky top-0 hidden h-dvh flex-col border-r border-white/[0.06] px-5 py-6 lg:flex">
           <Brand />
 
           <div className="mt-8">
@@ -94,17 +95,17 @@ export function AdminShell({
         </aside>
 
         <div className="min-w-0">
-          <header className="flex items-center justify-between border-b border-white/[0.06] px-5 py-4 lg:hidden">
+          <header className="motion-header flex items-center justify-between border-b border-white/[0.06] px-5 py-4 lg:hidden">
             <Brand compact />
             <SignOut />
           </header>
 
-          <div className="border-b border-white/[0.06] px-4 py-2 lg:hidden">
+          <div className="motion-nav border-b border-white/[0.06] px-4 py-2 lg:hidden">
             <AdminNav compact />
           </div>
 
           <div className="mx-auto max-w-5xl px-5 py-8 sm:px-8 lg:px-10 lg:py-12">
-            {children}
+            <AdminPageTransition>{children}</AdminPageTransition>
           </div>
         </div>
       </div>

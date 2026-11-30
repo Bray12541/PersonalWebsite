@@ -1,7 +1,7 @@
 # Personal
 
-A self-hosted, single-owner personal profile site. Premium dark presentation with a
-real admin dashboard, PostgreSQL persistence and server-side sessions.
+A self-hosted, single-owner personal homepage. Premium dark presentation with a real
+admin dashboard, PostgreSQL persistence and server-side sessions.
 
 Built for one person. There is no registration, no multi-tenant profiles and no
 placeholder authentication.
@@ -16,14 +16,24 @@ placeholder authentication.
 
 ## Features
 
-- Public profile at `/` with avatar, banner, headline, bio, status, location, social
-  links, accent colour, background treatment, glow and view counter
-- **Live machine telemetry** below the profile: CPU, RAM and GPU utilisation sampled
-  from the host, with processor, graphics, memory and OS specs
+- Public personal dashboard at `/`: fixed sidebar, city hero with avatar and status,
+  live host CPU/GPU/RAM gauges, About Me with interests, Currently Listening, My Setup,
+  a Photo Gallery with fullscreen native-popover photo viewing, and a Currently Playing
+  card
+- Photo gallery management: add images by URL, edit captions and alt text, reorder,
+  hide/show and delete. The first four visible photos appear in the public gallery
+- Existing guestbook entries remain available in the admin and are not rendered
+  publicly; there is no public guestbook submission endpoint. The first gaming row
+  feeds the public Currently Playing card, and the setup/interests fields are editable
 - Owner-only admin dashboard at `/admin` with overview statistics, profile strength
   checklist, recent links and quick actions
-- Profile editing with a live preview, colour presets, background picker and
-  visibility toggles
+- Profile editing with a live preview, now-playing track, interests, setup details,
+  setup image, fallback usage, current-game cover, music/gaming lists, colour presets,
+  background picker and visibility toggles
+- Live host telemetry: CPU and memory come from Node; NVIDIA GPUs use `nvidia-smi`,
+  with Windows GPU Engine counters as a fallback. On hosts where GPU load cannot be
+  read, the GPU gauge shows “Unavailable” while CPU and memory stay live. After two
+  failed samples the gauges show the owner's saved fallback values, labelled Offline.
 - Social link management: add, edit, reorder, hide/show and delete, with per-link
   click tracking through `/go/<id>`
 - Account security: password change, session listing and "sign out other sessions"
@@ -31,28 +41,6 @@ placeholder authentication.
   OAuth2 `identify` scope
 - Validation on the server, inline field errors, pending states on every mutation,
   route-level loading skeletons and error boundaries
-
-## System telemetry
-
-The public profile shows the machine that serves it. No agent or extra service is
-needed: `lib/system.ts` samples `os.cpus()` for CPU load, `os.freemem()` for memory
-and the GPU driver for graphics load.
-
-- **CPU** — sampled between two `os.cpus()` readings by the server, so it reflects
-  the whole machine, not just the Node process.
-- **RAM** — used vs. total physical memory.
-- **GPU** — `nvidia-smi` when available, with a Windows GPU-engine performance
-  counter as a fallback. Memory and temperature are shown when the driver reports
-  them.
-- **Specs** — detected once on Windows through CIM (`Win32_Processor`,
-  `Win32_VideoController`, `Win32_OperatingSystem`, `Win32_PhysicalMemory`,
-  `Win32_BaseBoard`) and cached for the life of the server process.
-
-`GET /api/system` returns the current sample with `Cache-Control: no-store`; the
-panel polls it every 2.5 seconds while the tab is visible. The value is read-only and
-scoped to this machine — it never exposes process lists, filenames or credentials.
-On non-Windows hosts the standard Node APIs provide CPU, memory and OS details; GPU
-telemetry is shown only when `nvidia-smi` exists.
 
 ## Getting started
 
@@ -69,9 +57,9 @@ bun run dev
 Open `http://localhost:3000` for the profile and `http://localhost:3000/admin` to
 sign in.
 
-`db:seed` is idempotent: it never overwrites an existing owner, profile or links. If
-`OWNER_PASSWORD` is unset it generates a password and prints it once. Store it in a
-password manager and change it from **Admin → Account** afterwards.
+`db:seed` is idempotent: it never overwrites an existing owner, profile, links or
+gallery. If `OWNER_PASSWORD` is unset it generates a password and prints it once.
+Store it in a password manager and change it from **Admin → Account** afterwards.
 
 For a brand-new database during development you can also use:
 
@@ -81,9 +69,8 @@ bun run db:migrate        # creates and applies a migration
 
 ## Hosting it yourself
 
-Run the app on the computer whose specs you want the panel to show. It is a normal
-long-running Node process plus PostgreSQL; nothing needs to be hosted by a third
-party.
+Run the app on the computer that will serve it. It is a normal long-running Node
+process plus PostgreSQL; nothing needs to be hosted by a third party.
 
 ### 1. Database
 
@@ -144,8 +131,7 @@ Windows Firewall prompt and does not expose the admin port to your network.
 
 This serves the app straight from this PC, using Namecheap for DNS and Caddy for
 HTTPS. It needs a public IPv4 address, access to the router, and two forwarded ports.
-A public A record publishes your home IP, and the public profile shows live machine
-telemetry. Section 4 avoids the home IP but still publishes the telemetry.
+A public A record publishes your home IP. Section 4 avoids the home IP.
 
 First confirm the router's WAN/internet address. If it matches your public IPv4 and is
 not in `100.64.0.0/10` or a private range, port forwarding will work. If it does not
@@ -325,27 +311,29 @@ those need the OAuth flow.
 ```
 app/
   page.tsx                     public profile (dynamic, reads PostgreSQL)
+  api/system/route.ts          live host CPU, GPU and memory readings
   api/views/route.ts           view counter beacon
-  api/system/route.ts          live CPU/RAM/GPU sample
   go/[id]/route.ts             tracked outbound redirect
   admin/login/                 owner sign-in (outside the guarded layout)
-  admin/(dashboard)/           guarded admin: overview, profile, links, account
+  admin/(dashboard)/           guarded admin: overview, profile, links, gallery,
+                               guestbook, account
   admin/discord/               OAuth start + callback
 components/
-  public/                      profile card, background, telemetry, brand icons
-  admin/                       shell, editor, preview, link rows, forms
+  public/                      personal page sections and brand icons
+  admin/                       shell, editor, preview, link and gallery rows, forms
   ui/                          button, field, input, switch, copy primitives
 lib/
   auth/                        password hashing, sessions, rate limiting
   db.ts                        Prisma singleton
   profile.ts                   server-side profile queries
+  system.ts                    server-only host telemetry sampling
   platforms.ts / social.ts     platform metadata (split to keep icons server-side)
   theme.ts                     client-safe appearance metadata
-  system.ts                    hardware detection and live utilisation sampling
   validation.ts                zod schemas for all mutations
 prisma/
-  schema.prisma                Owner, Session, Profile, SocialLink
-  seed.ts                      initial owner + profile content
+  schema.prisma                Owner, Session, Profile, SocialLink, GalleryPhoto,
+                               GuestbookEntry
+  seed.ts                      initial owner, profile and gallery content
 ```
 
 ## Security model
@@ -370,8 +358,9 @@ prisma/
 - All user input is validated with zod on the server, including URLs, hex colours and
   image sources. Accent colours are re-validated before being written into inline
   CSS.
-- Telemetry is aggregate and read-only. It exposes no hostnames, usernames, process
-  names or file paths.
+- Guestbook entries are managed only behind `requireOwner()`; there is currently
+  no public guestbook submission endpoint. Gallery and guestbook mutations are
+  owner-scoped.
 
 ## Design references
 
@@ -394,7 +383,6 @@ bun run start
 
 Put it behind a TLS-terminating reverse proxy (Caddy, nginx) and point
 `DATABASE_URL` at a persistent PostgreSQL instance. `APP_URL` should be the public
-HTTPS origin so metadata and Open Graph URLs resolve. The telemetry panel reports the
-machine running this process, so deploy it on the host whose specs and usage you want
-to show. On a home PC, the Namecheap + Caddy setup in **Hosting it yourself → 3** uses Caddy
-as that reverse proxy and keeps the app on your own network.
+HTTPS origin so metadata and Open Graph URLs resolve. On a home PC, the Namecheap +
+Caddy setup in **Hosting it yourself → 3** uses Caddy as that reverse proxy and keeps
+the app on your own network.

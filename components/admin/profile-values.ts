@@ -6,6 +6,18 @@ export type ProfileEditorValues = {
   bannerUrl: string;
   location: string;
   status: string;
+  handle: string;
+  interests: string;
+  setupDetails: string;
+  setupImageUrl: string;
+  setupLoads: string;
+  currentGameImageUrl: string;
+  nowPlayingTitle: string;
+  nowPlayingArtist: string;
+  nowPlayingArtworkUrl: string;
+  nowPlayingUrl: string;
+  musicFavorites: string;
+  gamingFavorites: string;
   accentColor: string;
   backgroundStyle: string;
   glow: boolean;

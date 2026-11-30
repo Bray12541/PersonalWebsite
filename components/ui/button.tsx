@@ -4,7 +4,7 @@ import type { ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
 export const buttonVariants = cva(
-  "inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-medium transition duration-150 disabled:pointer-events-none disabled:opacity-50",
+  "button-press inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-medium transition duration-150 disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {

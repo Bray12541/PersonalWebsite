@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { Suspense } from "react";
 
 import { ProfileCard } from "@/components/public/ProfileCard";
-import { SystemPanelSkeleton } from "@/components/public/SystemPanelSkeleton";
-import { SystemTelemetry } from "@/components/public/SystemTelemetry";
 import { appOrigin } from "@/lib/discord";
 import { getPublicProfile } from "@/lib/profile";
 
@@ -26,7 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const description =
     profile.headline?.trim() ||
     profile.bio?.trim().slice(0, 160) ||
-    "A small, single-owner corner of the internet.";
+    "A personal corner of the internet: music, games, photos and notes.";
 
   return {
     title: profile.displayName,
@@ -54,7 +51,7 @@ export default async function ProfilePage() {
     return (
       <main className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-6 text-center">
         <div className="aurora-field absolute inset-0 opacity-60" />
-        <div className="relative">
+        <div className="motion-page relative">
           <p className="label-mono">Personal</p>
           <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight text-white">
             No profile yet
@@ -86,14 +83,6 @@ export default async function ProfilePage() {
     (host ? `${forwardedProtocol === "https" ? "https" : "http"}://${host}` : "/");
 
   return (
-    <ProfileCard
-      profile={profile}
-      shareUrl={shareUrl}
-      telemetry={
-        <Suspense fallback={<SystemPanelSkeleton />}>
-          <SystemTelemetry />
-        </Suspense>
-      }
-    />
+    <ProfileCard profile={profile} shareUrl={shareUrl} />
   );
 }

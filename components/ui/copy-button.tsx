@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Copy } from "lucide-react";
+import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 
 import { buttonVariants } from "@/components/ui/button";
@@ -13,6 +14,9 @@ type CopyButtonProps = {
   variant?: "primary" | "secondary" | "ghost" | "accent";
   size?: "sm" | "md" | "lg";
   className?: string;
+  compact?: boolean;
+  idleIcon?: ReactNode;
+  copiedIcon?: ReactNode;
 };
 
 export function CopyButton({
@@ -22,6 +26,9 @@ export function CopyButton({
   variant = "secondary",
   size = "sm",
   className,
+  compact = false,
+  idleIcon,
+  copiedIcon,
 }: CopyButtonProps) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<number | null>(null);
@@ -69,16 +76,24 @@ export function CopyButton({
       type="button"
       onClick={copy}
       className={cn(buttonVariants({ variant, size }), className)}
+      aria-label={copied ? copiedLabel : label}
       aria-live="polite"
+      title={copied ? copiedLabel : label}
     >
-      {copied ? (
+      {compact ? (
+        copied ? (
+          copiedIcon ?? <Check className="h-4 w-4" aria-hidden="true" />
+        ) : (
+          idleIcon ?? <Copy className="h-4 w-4" aria-hidden="true" />
+        )
+      ) : copied ? (
         <>
-          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+          {copiedIcon ?? <Check className="h-3.5 w-3.5" aria-hidden="true" />}
           {copiedLabel}
         </>
       ) : (
         <>
-          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+          {idleIcon ?? <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
           {label}
         </>
       )}
