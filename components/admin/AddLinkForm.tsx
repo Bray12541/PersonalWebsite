@@ -104,7 +104,7 @@ export function AddLinkForm() {
           <div className="flex h-11 items-center rounded-xl border border-white/[0.07] bg-white/[0.02] px-3.5">
             <Switch
               name="visible"
-              label="Visible"
+              label="Active"
               defaultChecked
               className="gap-3 text-[11px]"
             />

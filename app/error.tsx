@@ -2,25 +2,25 @@
 
 import { RotateCcw } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { TerminalPage } from "@/components/public/TerminalPage";
 
 export default function PublicError({ reset }: { reset: () => void }) {
   return (
-    <main className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-6 text-center">
-      <div className="aurora-field aurora-drift absolute inset-0 opacity-40" />
-      <div className="motion-page relative">
-        <p className="label-mono">Temporary error</p>
-        <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight text-white">
-          This page could not load
-        </h1>
-        <p className="mt-3 max-w-sm text-sm leading-relaxed text-white/45">
-          The database did not answer in time. Try again in a moment.
-        </p>
-        <Button onClick={reset} variant="secondary" size="md" className="mt-7">
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-          Try again
-        </Button>
-      </div>
-    </main>
+    <TerminalPage>
+      <p className="term-prompt">
+        personal@localhost:~$ tail -f /var/log/profile
+      </p>
+      <h1 className="terminal-title mt-4 text-[30px] font-bold leading-tight sm:text-[38px]">
+        unhandled_exception
+        <span aria-hidden="true" className="terminal-caret ml-2" />
+      </h1>
+      <p className="mt-4 text-[12px] leading-[1.9] text-[color:var(--term-body)]">
+        The database did not answer in time. Try again in a moment.
+      </p>
+      <button type="button" onClick={reset} className="term-button mt-8">
+        <RotateCcw className="h-3 w-3" aria-hidden="true" />
+        retry
+      </button>
+    </TerminalPage>
   );
 }

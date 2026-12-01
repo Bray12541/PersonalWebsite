@@ -17,48 +17,51 @@ export function PlayingCard({ profile }: { profile: PublicProfile }) {
       className="dashboard-card motion-lift flex min-h-[180px] flex-col overflow-hidden p-5"
     >
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="dashboard-card-icon">
+        <div className="flex items-center gap-3">
+          <span className="term-card-icon">
             <Gamepad2
               className="h-4 w-4"
               strokeWidth={1.7}
               aria-hidden="true"
             />
           </span>
-          <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-white">
-            Currently Playing
-          </h2>
+          <div>
+            <h2 className="term-heading">
+              <span aria-hidden="true" className="term-accent">
+                $
+              </span>
+              in_rotation
+            </h2>
+            <p className="term-label mt-1">{"// last_session"}</p>
+          </div>
         </div>
-        <span className="font-mono text-[8px] uppercase tracking-[0.16em] text-white/25">
-          In rotation
-        </span>
       </div>
 
       {game ? (
         <div className="mt-4 flex min-w-0 flex-1 items-center gap-4">
-          <div className="relative h-[108px] w-[82px] shrink-0 overflow-hidden rounded-xl border border-white/[0.08] bg-[#0d0a14]">
+          <div className="term-media relative h-[108px] w-[82px] shrink-0 overflow-hidden">
             <img
               src={cover}
               alt={`Cover for ${game.title}`}
               className="h-full w-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#08060d]/80 via-transparent to-transparent" />
-            <span className="absolute bottom-2 left-2 font-display text-[9px] font-semibold uppercase tracking-[0.18em] text-white/75">
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#010402]/85 via-transparent to-transparent" />
+            <span className="absolute bottom-1.5 left-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-[color:var(--term-bright)]">
               {initial}
             </span>
           </div>
           <div className="min-w-0">
-            <p className="line-clamp-2 font-display text-[16px] font-semibold leading-tight tracking-[-0.02em] text-white/88">
+            <p className="line-clamp-2 text-[15px] font-semibold leading-tight text-[color:var(--term-bright)]">
               {game.title}
             </p>
-            <p className="mt-2 flex items-center gap-1.5 font-mono text-[8px] uppercase tracking-[0.12em] text-white/40">
+            <p className="mt-2 flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-[color:var(--term-muted)]">
               <span
                 aria-hidden="true"
-                className="h-1.5 w-1.5 rounded-full bg-emerald-300"
+                className="terminal-led h-1.5 w-1.5"
               />
-              Playing now
+              playing_now
             </p>
-            <p className="mt-1.5 line-clamp-2 text-[10px] leading-relaxed text-white/35">
+            <p className="mt-1.5 line-clamp-2 text-[10px] leading-relaxed text-[color:var(--term-body)]">
               {game.detail}
             </p>
           </div>
@@ -66,12 +69,12 @@ export function PlayingCard({ profile }: { profile: PublicProfile }) {
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center px-4 py-5 text-center">
           <HardDrive
-            className="h-5 w-5 text-white/18"
+            className="h-5 w-5 text-[var(--accent)]/25"
             strokeWidth={1.5}
             aria-hidden="true"
           />
-          <p className="mt-2 text-[11px] text-white/35">
-            Nothing in rotation right now.
+          <p className="mt-2 font-mono text-[10px] text-[color:var(--term-muted)]">
+            nothing_in_rotation
           </p>
         </div>
       )}

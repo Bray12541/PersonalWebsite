@@ -48,18 +48,20 @@ function Metric({
 
   return (
     <div className="min-w-0">
-      <div className="flex items-center gap-1.5 text-white/45">
+      <div className="flex items-center gap-1.5 text-[color:var(--term-muted)]">
         <Icon className="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
-        <span className="font-mono text-[9px] uppercase tracking-[0.16em]">
+        <span className="font-mono text-[9px] uppercase tracking-[0.14em]">
           {label}
         </span>
       </div>
-      <p className="mt-2 font-display text-[22px] font-semibold leading-none tabular-nums tracking-tight text-white">
-        {value === null ? "—" : value}
-        <span className="ml-0.5 text-[11px] font-normal text-white/30">%</span>
+      <p className="mt-2 font-mono text-[23px] font-semibold leading-none tabular-nums tracking-tight text-[color:var(--term-bright)]">
+        {value === null ? "--" : value}
+        <span className="ml-0.5 text-[10px] font-normal text-[color:var(--term-muted)]">
+          %
+        </span>
       </p>
       <div
-        className="mt-2.5 h-[3px] overflow-hidden rounded-full bg-white/[0.08]"
+        className="term-segmented mt-2.5 h-[4px] overflow-hidden rounded-[1px] bg-[color:var(--accent)]/10"
         role="progressbar"
         aria-label={`${label} usage`}
         aria-valuemin={0}
@@ -68,12 +70,16 @@ function Metric({
         aria-valuetext={unavailable ? "Unavailable" : undefined}
       >
         <div
-          className="h-full rounded-full transition-[width] duration-700 ease-out"
-          style={{ width: `${percent}%`, backgroundColor: color }}
+          className="h-full rounded-[1px] transition-[width] duration-700 ease-out"
+          style={{
+            width: `${percent}%`,
+            backgroundColor: color,
+            boxShadow: `0 0 10px ${color}`,
+          }}
         />
       </div>
       <p
-        className="mt-2 truncate font-mono text-[9px] uppercase tracking-[0.08em] text-white/30"
+        className="mt-2 truncate font-mono text-[9px] uppercase tracking-[0.08em] text-[color:var(--term-muted)]"
         title={detail}
       >
         {detail}
@@ -150,12 +156,12 @@ export function LiveStats({ fallbackLoads }: LiveStatsProps) {
 
   const live = connection === "live";
   const statusLabel = live
-    ? "Live"
+    ? "live"
     : connection === "connecting"
-      ? "Connecting"
+      ? "connecting"
       : connection === "reconnecting"
-        ? "Reconnecting"
-        : "Offline";
+        ? "reconnecting"
+        : "offline";
 
   const useSavedFallback = connection === "offline" && !usage;
   const fallback = useSavedFallback ? fallbackLoads : [];
@@ -164,21 +170,24 @@ export function LiveStats({ fallbackLoads }: LiveStatsProps) {
   const memory = usage?.memory ?? fallback[2] ?? null;
 
   return (
-    <div className="live-panel w-full rounded-2xl p-4 sm:p-5 min-[1360px]:w-[380px]">
+    <div className="live-panel w-full rounded-[3px] p-4 sm:max-w-[440px] sm:p-5 min-[1180px]:w-[340px] min-[1180px]:max-w-none xl:w-[372px]">
       <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
           <span
             aria-hidden="true"
-            className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-white/55"
+            className="flex h-6 w-6 items-center justify-center rounded-[2px] border border-[color:var(--term-line)] bg-[color:var(--accent)]/[0.06] text-[color:var(--term-muted)]"
           >
-            <Monitor className="h-3.5 w-3.5" strokeWidth={1.7} />
+            <Monitor className="h-3 w-3" strokeWidth={1.8} />
           </span>
-          <div>
-            <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-white/50">
-              System activity
+          <div className="min-w-0">
+            <p className="truncate font-mono text-[9px] uppercase tracking-[0.18em] text-[color:var(--term-bright)]">
+              <span aria-hidden="true" className="term-accent">
+                $
+              </span>{" "}
+              system_activity
             </p>
-            <p className="mt-0.5 font-mono text-[8px] uppercase tracking-[0.12em] text-white/25">
-              This machine
+            <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.14em] text-[color:var(--term-muted)]">
+              {"// this_machine"}
             </p>
           </div>
         </div>
@@ -186,12 +195,12 @@ export function LiveStats({ fallbackLoads }: LiveStatsProps) {
         <span
           aria-live="polite"
           className={cn(
-            "inline-flex items-center gap-1.5 font-mono text-[8px] uppercase tracking-[0.14em]",
+            "inline-flex shrink-0 items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.14em]",
             live
-              ? "text-emerald-300/85"
+              ? "text-[color:var(--accent)]"
               : connection === "offline"
                 ? "text-amber-300/80"
-                : "text-white/40",
+                : "text-[color:var(--term-muted)]",
           )}
         >
           <span
@@ -199,10 +208,10 @@ export function LiveStats({ fallbackLoads }: LiveStatsProps) {
             className={cn(
               "h-1.5 w-1.5 rounded-full",
               live
-                ? "live-pulse bg-emerald-300"
+                ? "live-pulse bg-[var(--accent)]"
                 : connection === "offline"
                   ? "bg-amber-300"
-                  : "bg-white/35",
+                  : "bg-[color:var(--term-faint)]",
             )}
           />
           {statusLabel}
@@ -216,12 +225,12 @@ export function LiveStats({ fallbackLoads }: LiveStatsProps) {
           value={cpu}
           detail={
             live
-              ? "Live"
+              ? "sample.live"
               : sampled
-                ? "Last known"
+                ? "sample.cached"
                 : useSavedFallback
-                  ? "Fallback"
-                  : "Connecting"
+                  ? "sample.fallback"
+                  : "awaiting"
           }
           color="var(--accent)"
           unavailable={cpu === null}
@@ -233,12 +242,12 @@ export function LiveStats({ fallbackLoads }: LiveStatsProps) {
           detail={
             gpuFootprint ??
             (sampled
-              ? "Utilization unavailable"
+              ? "util.unavailable"
               : useSavedFallback
-                ? "Fallback"
-                : "Connecting")
+                ? "sample.fallback"
+                : "awaiting")
           }
-          color="#22d3ee"
+          color="color-mix(in srgb, var(--accent) 58%, #e6fff0)"
           unavailable={gpu === null}
         />
         <Metric
@@ -248,12 +257,12 @@ export function LiveStats({ fallbackLoads }: LiveStatsProps) {
           detail={
             memoryFootprint ??
             (sampled
-              ? "Unavailable"
+              ? "mem.unavailable"
               : useSavedFallback
-                ? "Fallback"
-                : "Connecting")
+                ? "sample.fallback"
+                : "awaiting")
           }
-          color="#cbd5e1"
+          color="color-mix(in srgb, var(--accent) 76%, #8fa89a)"
           unavailable={memory === null}
         />
       </div>

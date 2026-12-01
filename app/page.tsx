@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 
 import { ProfileCard } from "@/components/public/ProfileCard";
+import { TerminalPage } from "@/components/public/TerminalPage";
 import { appOrigin } from "@/lib/discord";
 import { getPublicProfile } from "@/lib/profile";
 
@@ -49,40 +49,25 @@ export default async function ProfilePage() {
 
   if (!profile) {
     return (
-      <main className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-6 text-center">
-        <div className="aurora-field absolute inset-0 opacity-60" />
-        <div className="motion-page relative">
-          <p className="label-mono">Personal</p>
-          <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight text-white">
-            No profile yet
-          </h1>
-          <p className="mt-3 max-w-sm text-sm leading-relaxed text-white/45">
-            Sign in to the owner dashboard to create the profile and its first
-            links.
-          </p>
-          <a
-            href="/admin/login"
-            className="mt-7 inline-flex h-10 items-center rounded-full bg-white px-5 text-sm font-medium text-[#08080c] transition hover:bg-white/90"
-          >
-            Owner sign in
-          </a>
-        </div>
-      </main>
+      <TerminalPage>
+        <p className="term-prompt">
+          personal@localhost:~$ ./profile
+        </p>
+        <h1 className="terminal-title mt-4 text-[30px] font-bold leading-tight sm:text-[38px]">
+          no_profile_found
+          <span aria-hidden="true" className="terminal-caret ml-2" />
+        </h1>
+        <p className="mt-4 text-[12px] leading-[1.9] text-[color:var(--term-body)]">
+          The terminal is empty. Sign in to the owner dashboard to create the
+          profile.
+        </p>
+        <a href="/admin/login" className="term-button mt-8">
+          <span aria-hidden="true">&gt;</span>
+          owner_sign_in
+        </a>
+      </TerminalPage>
     );
   }
 
-  const requestHeaders = await headers();
-
-  const host = requestHeaders.get("host");
-  const forwardedProtocol = requestHeaders
-    .get("x-forwarded-proto")
-    ?.split(",")[0]
-    ?.trim();
-  const shareUrl =
-    appOrigin() ??
-    (host ? `${forwardedProtocol === "https" ? "https" : "http"}://${host}` : "/");
-
-  return (
-    <ProfileCard profile={profile} shareUrl={shareUrl} />
-  );
+  return <ProfileCard profile={profile} />;
 }

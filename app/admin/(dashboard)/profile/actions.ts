@@ -1,9 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 
 import { requireOwner } from "@/lib/auth/session";
 import { db } from "@/lib/db";
+import { resetSpotifyCache } from "@/lib/spotify";
 import { fieldErrors, profileSchema } from "@/lib/validation";
 
 export type ProfileActionState = {
@@ -34,9 +36,6 @@ export async function updateProfileAction(
     bio: formData.get("bio") ?? "",
     avatarUrl: formData.get("avatarUrl") ?? "",
     bannerUrl: formData.get("bannerUrl") ?? "",
-    location: formData.get("location") ?? "",
-    status: formData.get("status") ?? "",
-    handle: formData.get("handle") ?? "",
     interests: formData.get("interests") ?? "",
     setupDetails: formData.get("setupDetails") ?? "",
     setupImageUrl: formData.get("setupImageUrl") ?? "",
@@ -51,7 +50,6 @@ export async function updateProfileAction(
     accentColor: formData.get("accentColor") ?? "",
     backgroundStyle: formData.get("backgroundStyle") ?? "",
     glow: formData.get("glow") === "on",
-    showViews: formData.get("showViews") === "on",
   });
 
   if (!parsed.success) {
@@ -71,4 +69,18 @@ export async function updateProfileAction(
   revalidatePath("/admin/profile");
 
   return { ok: true, savedAt: Date.now() };
+}
+
+export async function disconnectSpotifyAction() {
+  const { owner } = await requireOwner();
+
+  await db.profile.updateMany({
+    where: { ownerId: owner.id },
+    data: { spotifyRefreshToken: null, spotifyConnectedAt: null },
+  });
+
+  resetSpotifyCache();
+  revalidatePath("/");
+  revalidatePath("/admin/profile");
+  redirect("/admin/profile?spotify=disconnected");
 }

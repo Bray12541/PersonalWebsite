@@ -56,7 +56,6 @@ export default async function OverviewPage() {
   if (!profile) redirect("/admin/profile");
 
   const links = profile.links;
-  const published = links.filter((link) => link.visible).length;
   const totalClicks = links.reduce((sum, link) => sum + link.clicks, 0);
 
   const checks = [
@@ -64,7 +63,7 @@ export default async function OverviewPage() {
     { label: "Add an avatar", done: Boolean(profile.avatarUrl) },
     { label: "Write a headline", done: Boolean(profile.headline) },
     { label: "Write a short bio", done: Boolean(profile.bio) },
-    { label: "Publish three links", done: published >= 3 },
+    { label: "Keep three links saved", done: links.length >= 3 },
     {
       label: "Pick a custom accent",
       done: profile.accentColor.toLowerCase() !== DEFAULT_ACCENT,
@@ -109,11 +108,8 @@ export default async function OverviewPage() {
         <StatCard label="Link clicks" icon={MousePointerClick} caption="Tracked through redirects">
           {totalClicks.toLocaleString("en-US")}
         </StatCard>
-        <StatCard label="Published links" icon={Link2} caption="Visible / total">
-          <span className="flex items-baseline gap-1">
-            {published}
-            <span className="text-lg text-white/25">/ {links.length}</span>
-          </span>
+        <StatCard label="Saved links" icon={Link2} caption="In your list">
+          {links.length.toLocaleString("en-US")}
         </StatCard>
         <StatCard label="Appearance" icon={Palette} caption={`${backgroundMeta(profile.backgroundStyle).label} background`}>
           <span className="flex items-center gap-2.5 text-lg">

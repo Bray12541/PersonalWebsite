@@ -1,6 +1,8 @@
 export const DEFAULT_ACCENT = "#8b5cf6";
+export const TERMINAL_ACCENT = "#22c55e";
 
 export const ACCENT_PRESETS = [
+  { value: TERMINAL_ACCENT, label: "Terminal green" },
   { value: "#8b5cf6", label: "Violet" },
   { value: "#6366f1", label: "Indigo" },
   { value: "#22d3ee", label: "Cyan" },
@@ -14,12 +16,12 @@ export const ACCENT_PRESETS = [
 export const BACKGROUNDS = [
   {
     id: "aurora",
-    label: "Aurora",
-    hint: "Drifting colour fields",
+    label: "Terminal",
+    hint: "Code rain and grid",
   },
-  { id: "grid", label: "Grid", hint: "Technical precision" },
-  { id: "grain", label: "Grain", hint: "Film texture" },
-  { id: "plain", label: "Plain", hint: "Pure darkness" },
+  { id: "grid", label: "Matrix", hint: "Dense code grid" },
+  { id: "grain", label: "CRT", hint: "Scanlines and noise" },
+  { id: "plain", label: "Bare", hint: "Pure black" },
 ] as const;
 
 export type BackgroundId = (typeof BACKGROUNDS)[number]["id"];

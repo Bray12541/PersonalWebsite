@@ -2,6 +2,7 @@ import { PrismaClient } from "@prisma/client";
 import { randomBytes } from "node:crypto";
 
 import { hashPassword } from "../lib/auth/password";
+import { TERMINAL_ACCENT } from "../lib/theme";
 
 const db = new PrismaClient();
 
@@ -72,9 +73,6 @@ async function main() {
           bio: "I’m Bray. This is where I keep the things I keep coming back to — records that stay on repeat, games I lose an evening to, photographs from late walks, and notes from people who stop by.\n\nNo feed, no algorithm. Just a small corner of the internet that sounds like me.",
           avatarUrl: "/avatar.jpg",
           bannerUrl: "/banner.jpg",
-          location: null,
-          status: "Open to recommendations",
-          handle: "Personal",
           interests: "Gaming, Music, Photography, Tech, Cars, Travel",
           setupDetails:
             "PC: Custom Build\nGPU: NVIDIA RTX 3060 12GB\nCPU: Ryzen 7 5700G\nRAM: 32GB",
@@ -89,10 +87,9 @@ async function main() {
             "Heaven or Las Vegas — Cocteau Twins\nOncle Jazz — Men I Trust\nEndless Summer — The Midnight\nDisco Elysium (Original Soundtrack) — Sea Power",
           gamingFavorites:
             "Elden Ring — still wandering\nHades II — one more run\nCyberpunk 2077 — night city walks\nDisco Elysium — a second read",
-          accentColor: "#8b5cf6",
+          accentColor: TERMINAL_ACCENT,
           backgroundStyle: "aurora",
           glow: true,
-          showViews: true,
         },
       },
     },

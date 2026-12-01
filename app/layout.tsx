@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Great_Vibes, Inter, JetBrains_Mono, Sora } from "next/font/google";
+import { Inter, JetBrains_Mono, Sora } from "next/font/google";
 
 import "./globals.css";
 
@@ -21,13 +21,6 @@ const jetbrains = JetBrains_Mono({
   display: "swap",
 });
 
-const greatVibes = Great_Vibes({
-  subsets: ["latin"],
-  weight: "400",
-  variable: "--font-great-vibes",
-  display: "swap",
-});
-
 export const metadata: Metadata = {
   title: {
     default: "Personal",
@@ -39,7 +32,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#050508",
+  themeColor: "#020604",
   colorScheme: "dark",
 };
 
@@ -49,7 +42,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${sora.variable} ${inter.variable} ${jetbrains.variable} ${greatVibes.variable}`}
+      className={`${sora.variable} ${inter.variable} ${jetbrains.variable}`}
     >
       <body className="min-h-dvh bg-[#050508] font-sans text-white/90 antialiased">
         {children}

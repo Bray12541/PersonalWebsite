@@ -21,6 +21,7 @@ import {
 } from "@/app/admin/(dashboard)/profile/actions";
 import { DiscordSetup } from "@/components/admin/DiscordSetup";
 import { ProfilePreview } from "@/components/admin/ProfilePreview";
+import { SpotifySetup } from "@/components/admin/SpotifySetup";
 import type { ProfileEditorValues } from "@/components/admin/profile-values";
 import { Field } from "@/components/ui/field";
 import { FormMessage } from "@/components/ui/form-message";
@@ -40,6 +41,9 @@ type ProfileEditorProps = {
   initialValues: ProfileEditorValues;
   discordConfigured: boolean;
   discordRedirect: string | null;
+  spotifyConfigured: boolean;
+  spotifyConnectedAt: string | null;
+  spotifyRedirect: string | null;
 };
 
 const initialState: ProfileActionState = {};
@@ -77,6 +81,9 @@ export function ProfileEditor({
   initialValues,
   discordConfigured,
   discordRedirect,
+  spotifyConfigured,
+  spotifyConnectedAt,
+  spotifyRedirect,
 }: ProfileEditorProps) {
   const [values, setValues] = useState<ProfileEditorValues>(initialValues);
   const [dirty, setDirty] = useState(false);
@@ -113,43 +120,30 @@ export function ProfileEditor({
         <Section
           icon={UserRound}
           title="Identity"
-          description="The first things visitors see."
+          description="Your name, avatar and banner; the headline is used in link previews."
         >
           <div className="space-y-5">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field
-                label="Display name"
-                htmlFor="displayName"
-                error={errors.displayName}
-              >
-                <Input
-                  id="displayName"
-                  name="displayName"
-                  value={values.displayName}
-                  onChange={(event) => update("displayName", event.target.value)}
-                  maxLength={48}
-                  required
-                  placeholder="Your name"
-                />
-              </Field>
-
-              <Field label="Status" htmlFor="status" error={errors.status} optional>
-                <Input
-                  id="status"
-                  name="status"
-                  value={values.status}
-                  onChange={(event) => update("status", event.target.value)}
-                  maxLength={60}
-                  placeholder="Available for select work"
-                />
-              </Field>
-            </div>
+            <Field
+              label="Display name"
+              htmlFor="displayName"
+              error={errors.displayName}
+            >
+              <Input
+                id="displayName"
+                name="displayName"
+                value={values.displayName}
+                onChange={(event) => update("displayName", event.target.value)}
+                maxLength={48}
+                required
+                placeholder="Your name"
+              />
+            </Field>
 
             <Field
               label="Headline"
               htmlFor="headline"
               error={errors.headline}
-              meta={`${values.headline.length}/90`}
+              meta={`${values.headline.length}/90 · link previews`}
             >
               <Input
                 id="headline"
@@ -191,37 +185,6 @@ export function ProfileEditor({
                   onChange={(event) => update("bannerUrl", event.target.value)}
                   placeholder="/banner.jpg"
                   autoComplete="off"
-                />
-              </Field>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field
-                label="Handle"
-                htmlFor="handle"
-                error={errors.handle}
-                meta="Shown as @handle"
-              >
-                <Input
-                  id="handle"
-                  name="handle"
-                  value={values.handle}
-                  onChange={(event) => update("handle", event.target.value)}
-                  maxLength={32}
-                  autoComplete="off"
-                  spellCheck={false}
-                  placeholder="Personal"
-                />
-              </Field>
-
-              <Field label="Location" htmlFor="location" error={errors.location} optional>
-                <Input
-                  id="location"
-                  name="location"
-                  value={values.location}
-                  onChange={(event) => update("location", event.target.value)}
-                  maxLength={60}
-                  placeholder="Remote — worldwide"
                 />
               </Field>
             </div>
@@ -338,9 +301,15 @@ export function ProfileEditor({
         <Section
           icon={Headphones}
           title="Currently listening"
-          description="The record or song in the listening panel. Leave the title blank to show an idle state."
+          description="The record or song in the listening panel. With Spotify connected these fields are the fallback; leave the title blank to show an idle state."
         >
           <div className="space-y-5">
+            <SpotifySetup
+              configured={spotifyConfigured}
+              connectedAt={spotifyConnectedAt}
+              redirectUri={spotifyRedirect}
+            />
+
             <div className="grid gap-4 sm:grid-cols-2">
               <Field
                 label="Track title"
@@ -422,7 +391,7 @@ export function ProfileEditor({
         <Section
           icon={Gamepad2}
           title="Music / gaming"
-          description="The first gaming row becomes the Currently Playing card on the public page. Put one item per line, using “Title — detail” for the small subtitle."
+          description="The first gaming row becomes the Currently Playing card on the public page, and the first on-repeat row fills the listening card when no track is set. Put one item per line, using “Title — detail” for the small subtitle."
         >
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
@@ -488,7 +457,7 @@ export function ProfileEditor({
         <Section
           icon={Sparkles}
           title="Appearance"
-          description="Drives the glow, gradient border and link accents."
+          description="Drives the neon glow, terminal borders and prompt accents."
         >
           <div className="space-y-5">
             <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
@@ -582,11 +551,7 @@ export function ProfileEditor({
                           option.id === "grain" && "grain-field",
                           option.id === "plain" && "bg-[#050508]",
                         )}
-                        style={
-                          option.id === "aurora"
-                            ? ({ "--accent": accent } as CSSProperties)
-                            : undefined
-                        }
+                        style={{ "--accent": accent } as CSSProperties}
                       />
                       <span className="block px-2.5 py-2">
                         <span
@@ -615,15 +580,6 @@ export function ProfileEditor({
                   description="Accent halo behind the profile card."
                   checked={values.glow}
                   onCheckedChange={(checked) => update("glow", checked)}
-                />
-              </div>
-              <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] px-4 py-3">
-                <Switch
-                  name="showViews"
-                  label="Show view count"
-                  description="Display profile views as a hero tag."
-                  checked={values.showViews}
-                  onCheckedChange={(checked) => update("showViews", checked)}
                 />
               </div>
             </div>

@@ -7,11 +7,28 @@ import { db } from "@/lib/db";
 export const getPublicProfile = cache(async () => {
   return db.profile.findFirst({
     orderBy: { createdAt: "asc" },
-    include: {
-      links: {
-        where: { visible: true },
-        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
-      },
+    select: {
+      displayName: true,
+      headline: true,
+      bio: true,
+      avatarUrl: true,
+      bannerUrl: true,
+      interests: true,
+      setupDetails: true,
+      setupImageUrl: true,
+      setupLoads: true,
+      currentGameImageUrl: true,
+      nowPlayingTitle: true,
+      nowPlayingArtist: true,
+      nowPlayingArtworkUrl: true,
+      nowPlayingUrl: true,
+      musicFavorites: true,
+      // Only the timestamp: the refresh token must never reach public code.
+      spotifyConnectedAt: true,
+      gamingFavorites: true,
+      accentColor: true,
+      backgroundStyle: true,
+      glow: true,
       galleryPhotos: {
         where: { visible: true },
         orderBy: [{ position: "asc" }, { createdAt: "asc" }],

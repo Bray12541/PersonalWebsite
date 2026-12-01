@@ -1,7 +1,8 @@
 # Personal
 
-A self-hosted, single-owner personal homepage. Premium dark presentation with a real
-admin dashboard, PostgreSQL persistence and server-side sessions.
+A self-hosted, single-owner personal homepage. A green-on-black terminal profile —
+neon mono type, code rain and a live system HUD — with a real admin dashboard,
+PostgreSQL persistence and server-side sessions.
 
 Built for one person. There is no registration, no multi-tenant profiles and no
 placeholder authentication.
@@ -16,10 +17,10 @@ placeholder authentication.
 
 ## Features
 
-- Public personal dashboard at `/`: fixed sidebar, city hero with avatar and status,
-  live host CPU/GPU/RAM gauges, About Me with interests, Currently Listening, My Setup,
-  a Photo Gallery with fullscreen native-popover photo viewing, and a Currently Playing
-  card
+- Public profile at `/`: a green terminal theme with code rain, scanlines and a
+  terminal-window hero (avatar, name and live host CPU/GPU/RAM gauges), About Me with
+  interests, Currently Listening, My Setup, a Photo Gallery with fullscreen
+  native-popover photo viewing, and a Currently Playing card
 - Photo gallery management: add images by URL, edit captions and alt text, reorder,
   hide/show and delete. The first four visible photos appear in the public gallery
 - Existing guestbook entries remain available in the admin and are not rendered
@@ -27,18 +28,20 @@ placeholder authentication.
   feeds the public Currently Playing card, and the setup/interests fields are editable
 - Owner-only admin dashboard at `/admin` with overview statistics, profile strength
   checklist, recent links and quick actions
-- Profile editing with a live preview, now-playing track, interests, setup details,
-  setup image, fallback usage, current-game cover, music/gaming lists, colour presets,
-  background picker and visibility toggles
+- Profile editing with a live terminal preview, now-playing track, interests, setup
+  details, setup image, fallback usage, current-game cover, music/gaming lists, a
+  terminal-green accent preset, background picker and glow toggle
 - Live host telemetry: CPU and memory come from Node; NVIDIA GPUs use `nvidia-smi`,
   with Windows GPU Engine counters as a fallback. On hosts where GPU load cannot be
   read, the GPU gauge shows “Unavailable” while CPU and memory stay live. After two
   failed samples the gauges show the owner's saved fallback values, labelled Offline.
-- Social link management: add, edit, reorder, hide/show and delete, with per-link
-  click tracking through `/go/<id>`
+- Social links kept in the admin: add, edit, reorder, pause/resume and delete, with
+  per-link click tracking through `/go/<id>`
 - Account security: password change, session listing and "sign out other sessions"
 - Optional Discord sync: "Connect Discord" imports your avatar and banner through the
   OAuth2 `identify` scope
+- Optional live Spotify: "Connect Spotify" makes the listening panel show what you are
+  playing, with artwork and a progress bar, falling back to your saved track
 - Validation on the server, inline field errors, pending states on every mutation,
   route-level loading skeletons and error boundaries
 
@@ -266,6 +269,8 @@ option and is what section 3 sets up.
 | `OWNER_PASSWORD` | no       | Password for the seed; generated and printed when omitted      |
 | `DISCORD_CLIENT_ID`     | no | Discord OAuth app id for "Connect Discord"          |
 | `DISCORD_CLIENT_SECRET` | no | Discord OAuth app secret for "Connect Discord"      |
+| `SPOTIFY_CLIENT_ID`     | no | Spotify app id for "Connect Spotify"                |
+| `SPOTIFY_CLIENT_SECRET` | no | Spotify app secret for "Connect Spotify"            |
 
 ## Discord avatar and banner
 
@@ -291,6 +296,23 @@ is `httpOnly` and scoped to `/admin/discord`.
 If you only want the avatar, no Discord application is needed: paste the image url
 into **Admin → Profile → Avatar URL** instead. Discord banners have no public url, so
 those need the OAuth flow.
+
+## Spotify now playing
+
+Create an app in the [Spotify developer dashboard](https://developer.spotify.com/dashboard)
+with the **Web API** enabled, add `${APP_URL}/admin/spotify/callback` under **Redirect
+URIs** (Spotify accepts https, or http only on `127.0.0.1`), copy the client id and
+secret into `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET`, and restart. Then press
+**Connect Spotify** in **Admin → Profile → Currently listening**.
+
+The flow asks for `user-read-currently-playing` and `user-read-recently-played`. The
+refresh token is stored on the profile row and only read by `lib/spotify.ts`; access
+tokens live in memory. `/api/now-playing` serves one shared answer cached for five
+seconds, and the public card polls it every 15 seconds while visible and advances the
+progress bar locally. When nothing is playing it shows the last played track; when
+Spotify is disconnected or unreachable it shows the saved track from the form.
+**Disconnect** clears the token. Spotify apps in development mode only work for
+accounts added under **User Management**, so add your own account there.
 
 ## Scripts
 
@@ -318,6 +340,8 @@ app/
   admin/(dashboard)/           guarded admin: overview, profile, links, gallery,
                                guestbook, account
   admin/discord/               OAuth start + callback
+  admin/spotify/               Spotify OAuth start + callback
+  api/now-playing/route.ts     shared, cached Spotify playback state
 components/
   public/                      personal page sections and brand icons
   admin/                       shell, editor, preview, link and gallery rows, forms

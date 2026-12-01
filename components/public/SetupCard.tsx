@@ -16,17 +16,20 @@ export function SetupCard({ profile }: { profile: PublicProfile }) {
       className="dashboard-card motion-lift flex min-h-[180px] flex-col overflow-hidden p-5"
     >
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="dashboard-card-icon">
+        <div className="flex items-center gap-3">
+          <span className="term-card-icon">
             <Monitor className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
           </span>
-          <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-white">
-            My Setup
-          </h2>
+          <div>
+            <h2 className="term-heading">
+              <span aria-hidden="true" className="term-accent">
+                $
+              </span>
+              my_setup
+            </h2>
+            <p className="term-label mt-1">{"// daily_driver"}</p>
+          </div>
         </div>
-        <span className="font-mono text-[8px] uppercase tracking-[0.16em] text-white/25">
-          Daily driver
-        </span>
       </div>
 
       <div className="mt-4 flex flex-1 gap-4">
@@ -35,31 +38,35 @@ export function SetupCard({ profile }: { profile: PublicProfile }) {
             rows.map((row) => (
               <div key={row.id} className="contents">
                 {row.label ? (
-                  <dt className="min-w-0 truncate font-mono text-[9px] uppercase tracking-[0.1em] text-white/30">
+                  <dt className="min-w-0 truncate font-mono text-[9px] uppercase tracking-[0.12em] text-[color:var(--term-muted)]">
                     {row.label}
+                    <span aria-hidden="true" className="text-[var(--accent)]/60">
+                      :
+                    </span>
                   </dt>
                 ) : (
                   <span aria-hidden="true" />
                 )}
-                <dd className="min-w-0 text-[12px] leading-snug text-white/75 [overflow-wrap:anywhere]">
+                <dd className="min-w-0 text-[11px] leading-snug text-[color:var(--term-body)] [overflow-wrap:anywhere]">
                   {row.value}
                 </dd>
               </div>
             ))
           ) : (
-            <p className="text-[11px] text-white/35">
-              Setup details are coming soon.
+            <p className="font-mono text-[10px] text-[color:var(--term-muted)]">
+              setup.txt is empty
             </p>
           )}
         </dl>
 
-        <div className="relative h-[112px] w-[42%] min-w-[112px] shrink-0 overflow-hidden rounded-xl border border-white/[0.07] bg-white/[0.02]">
+        <div className="term-media relative h-[112px] w-[42%] min-w-[112px] shrink-0 overflow-hidden">
           <img
             src={image}
             alt=""
             className="h-full w-full object-cover object-center"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0b0912]/55 via-transparent to-transparent" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#010402]/70 via-transparent to-transparent" />
+          <div className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(to_bottom,rgba(0,0,0,0.22)_0,rgba(0,0,0,0.22)_1px,transparent_1px,transparent_3px)]" />
         </div>
       </div>
     </section>

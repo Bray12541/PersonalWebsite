@@ -4,9 +4,6 @@ export type ProfileEditorValues = {
   bio: string;
   avatarUrl: string;
   bannerUrl: string;
-  location: string;
-  status: string;
-  handle: string;
   interests: string;
   setupDetails: string;
   setupImageUrl: string;
@@ -21,5 +18,4 @@ export type ProfileEditorValues = {
   accentColor: string;
   backgroundStyle: string;
   glow: boolean;
-  showViews: boolean;
 };

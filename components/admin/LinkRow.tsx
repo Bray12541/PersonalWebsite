@@ -3,8 +3,8 @@
 import {
   ChevronDown,
   ChevronUp,
-  Eye,
-  EyeOff,
+  Pause,
+  Play,
   Trash2,
 } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
@@ -88,7 +88,7 @@ export function LinkRow({
               link.visible ? "bg-emerald-300" : "bg-white/30",
             )}
           />
-          {link.visible ? "Visible" : "Hidden"}
+          {link.visible ? "Active" : "Paused"}
         </span>
 
         <span className="font-mono text-[10px] tabular-nums text-white/35">
@@ -196,11 +196,11 @@ export function LinkRow({
               className="h-7 gap-1.5 px-2 text-[11px] text-white/40 hover:text-white/75"
             >
               {link.visible ? (
-                <EyeOff className="h-3 w-3" aria-hidden="true" />
+                <Pause className="h-3 w-3" aria-hidden="true" />
               ) : (
-                <Eye className="h-3 w-3" aria-hidden="true" />
+                <Play className="h-3 w-3" aria-hidden="true" />
               )}
-              {link.visible ? "Hide" : "Show"}
+              {link.visible ? "Pause" : "Activate"}
             </SubmitButton>
           </form>
 

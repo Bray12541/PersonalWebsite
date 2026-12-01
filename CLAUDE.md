@@ -23,6 +23,10 @@ before finishing a change. Database work: `bun run db:migrate`, `bun run db:seed
   Simple Icons paths and is server-only; pass icon paths to client components as
   props instead of importing them.
 - `lib/theme.ts` is client-safe appearance metadata.
+- `lib/spotify.ts` is server-only. It owns the Spotify refresh token and the shared,
+  briefly cached now-playing state. Never select `spotifyRefreshToken` outside it,
+  the OAuth callback and the disconnect action; public code only sees
+  `spotifyConnectedAt`.
 - Keep `lib/validation.ts` free of React and icon imports — it is shared by forms.
 
 ## Authentication rules
@@ -35,17 +39,21 @@ Passwords use scrypt via `lib/auth/password.ts`. Do not log credentials.
 
 ## UI conventions
 
-- Dark, premium, restrained: near-black surfaces (`#050508`), 1px white opacity
-  borders, glass panels, violet/indigo accents, Sora for display type and Inter for
-  body.
+- The public profile is a green-on-black terminal: mono type everywhere (JetBrains
+  Mono), neon accent-driven lettering, code rain, scanlines and a CRT sweep, a
+  window-frame hero (`$ whoami`, avatar, live gauges) and squared glass panels with
+  `$ about_me`-style prompts. The admin keeps the restrained near-black/violet shell
+  with Sora for display type and Inter for body.
 - Use `components/ui/button.tsx` (`buttonVariants` for links), `Field`,
   `SubmitButton` and `FormMessage`. Every mutation shows a pending state and inline
   server errors.
-- Public profile must stay a server component. The copy button, view beacon, live
-  system monitor and photo-dialog focus guard are the only client components.
+- Public profile must stay a server component. The view beacon, live system monitor
+  photo-dialog focus guard and live Spotify now-playing card are the only client
+  components.
 - The public page is a personal dashboard, not a developer portfolio or business
-  landing page. It renders a fixed Personal sidebar, a neon hero, About Me, Currently
-  Listening, My Setup, Photo Gallery and Currently Playing. The first gaming row feeds
+  landing page. It renders a terminal hero (avatar, name, live gauges), About Me,
+  Currently Listening, My Setup, Photo Gallery and Currently Playing. The hero has no
+  handle, headline, status, tags or copy-link chrome. The first gaming row feeds
   Currently Playing; guestbook entries stay admin-only.
 - Respect `prefers-reduced-motion`.
 - Do not add sound, autoplay media or heavy animation libraries without need.

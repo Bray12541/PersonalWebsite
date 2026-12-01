@@ -27,6 +27,8 @@ model Profile {
   bio                  String?
   avatarUrl            String?
   bannerUrl            String?
+  // Legacy identity fields retained for existing rows. They are no longer
+  // edited in the admin or rendered on the public profile.
   location             String?
   status               String?
   handle               String           @default("Personal")
@@ -40,10 +42,15 @@ model Profile {
   nowPlayingArtworkUrl String?
   nowPlayingUrl        String?
   musicFavorites       String?
+  // Spotify "now playing" link. The refresh token is a secret: it is only
+  // read by lib/spotify.ts and must never be selected for public rendering.
+  spotifyRefreshToken  String?
+  spotifyConnectedAt   DateTime?
   gamingFavorites      String?
   accentColor          String           @default("#8b5cf6")
   backgroundStyle      String           @default("aurora")
   glow                 Boolean          @default(true)
+  // Legacy toggle; views are still counted and shown in the admin overview.
   showViews            Boolean          @default(true)
   views                Int              @default(0)
   createdAt            DateTime         @default(now())

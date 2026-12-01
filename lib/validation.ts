@@ -39,14 +39,6 @@ export const profileSchema = z.object({
   bio: optionalText(1200, "Keep the bio under 1200 characters"),
   avatarUrl: imageSource,
   bannerUrl: imageSource,
-  location: optionalText(60, "Keep the location under 60 characters"),
-  status: optionalText(60, "Keep the status under 60 characters"),
-  handle: z
-    .string()
-    .trim()
-    .min(1, "Add a handle")
-    .max(32, "Keep the handle under 32 characters")
-    .regex(/^[a-z0-9_.-]+$/i, "Use letters, numbers, dots, dashes or underscores"),
   interests: optionalText(400, "Keep the interests under 400 characters"),
   setupDetails: optionalText(
     1000,
@@ -77,7 +69,6 @@ export const profileSchema = z.object({
     .regex(/^#[0-9a-f]{6}$/i, "Pick a valid hex colour"),
   backgroundStyle: z.enum(BACKGROUND_IDS as [string, ...string[]]),
   glow: z.boolean(),
-  showViews: z.boolean(),
 });
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

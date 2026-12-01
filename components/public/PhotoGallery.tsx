@@ -25,9 +25,9 @@ function CloseButton({ id, label }: { id: string; label: string }) {
       popoverTarget={id}
       popoverTargetAction="hide"
       aria-label={label}
-      className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-black/25 text-white/65 transition hover:border-white/20 hover:bg-white/[0.08] hover:text-white"
+      className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-[color:var(--term-line)] bg-[color:var(--term-bg)]/60 text-[color:var(--term-muted)] transition hover:border-[color:var(--term-line)] hover:bg-[color:var(--accent)]/10 hover:text-[color:var(--term-bright)]"
     >
-      <X className="h-4 w-4" aria-hidden="true" />
+      <X className="h-3.5 w-3.5" aria-hidden="true" />
     </button>
   );
 }
@@ -41,17 +41,18 @@ export function PhotoGallery({ photos }: PhotoGalleryProps) {
       className="dashboard-card dashboard-gallery motion-lift scroll-reveal flex min-h-[360px] flex-col overflow-hidden p-5 sm:p-6"
     >
       <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="dashboard-card-icon">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="term-card-icon">
             <Images className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
           </span>
           <div>
-            <h2 className="truncate font-display text-[17px] font-semibold tracking-[-0.02em] text-white">
-              Photo Gallery
+            <h2 className="term-heading">
+              <span aria-hidden="true" className="term-accent">
+                $
+              </span>
+              photo_gallery
             </h2>
-            <p className="mt-0.5 font-mono text-[8px] uppercase tracking-[0.14em] text-white/25">
-              Collected frames
-            </p>
+            <p className="term-label mt-1">{"// collected_frames"}</p>
           </div>
         </div>
 
@@ -59,17 +60,17 @@ export function PhotoGallery({ photos }: PhotoGalleryProps) {
           <button
             type="button"
             popoverTarget="photo-viewer-all"
-            className="group inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-white/[0.08] px-3 py-1.5 text-[10px] font-medium text-white/55 transition hover:border-white/20 hover:text-white"
+            className="term-button group shrink-0 cursor-pointer"
           >
-            View all
+            view_all
             <ArrowUpRight
               className="h-3 w-3 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
               aria-hidden="true"
             />
           </button>
         ) : (
-          <span className="font-mono text-[8px] uppercase tracking-[0.14em] text-white/25">
-            {photos.length.toString().padStart(2, "0")} frames
+          <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-[color:var(--term-muted)]">
+            {photos.length.toString().padStart(2, "0")}_frames
           </span>
         )}
       </div>
@@ -84,7 +85,7 @@ export function PhotoGallery({ photos }: PhotoGalleryProps) {
               key={photo.id}
               type="button"
               popoverTarget={`photo-${photo.id}`}
-              className="gallery-tile group relative min-h-[110px] cursor-pointer overflow-hidden rounded-xl border border-white/[0.07] bg-white/[0.02] p-0 text-left"
+              className="gallery-tile group relative min-h-[110px] cursor-pointer overflow-hidden border border-[color:var(--term-line-soft)] bg-[#010402] p-0 text-left"
               aria-label={
                 photo.caption?.trim()
                   ? `View ${photo.caption.trim()} fullscreen`
@@ -98,12 +99,16 @@ export function PhotoGallery({ photos }: PhotoGalleryProps) {
                 decoding="async"
                 className="dashboard-gallery-thumb h-full w-full object-cover"
               />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#05040a]/75 via-[#05040a]/5 to-transparent opacity-70 transition-opacity duration-300 group-hover:opacity-95" />
-              <span className="pointer-events-none absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full border border-white/10 bg-black/30 text-white/60 opacity-0 backdrop-blur-md transition-opacity duration-300 group-hover:opacity-100">
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#010402]/85 via-[#010402]/10 to-transparent opacity-80 transition-opacity duration-300 group-hover:opacity-95" />
+              <span className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[var(--accent)]/20" />
+              <span className="pointer-events-none absolute right-2.5 top-2.5 flex h-6 w-6 items-center justify-center rounded-[2px] border border-[color:var(--term-line)] bg-black/45 text-[color:var(--term-muted)] opacity-0 backdrop-blur-md transition-opacity duration-300 group-hover:opacity-100">
                 <Maximize2 className="h-3 w-3" aria-hidden="true" />
               </span>
               {photo.caption?.trim() ? (
-                <span className="pointer-events-none absolute inset-x-0 bottom-0 line-clamp-2 px-3 pb-3 text-[10px] font-medium leading-snug text-white/85">
+                <span className="pointer-events-none absolute inset-x-0 bottom-0 line-clamp-2 px-3 pb-2.5 font-mono text-[9px] leading-snug tracking-[0.02em] text-[color:var(--term-text)]">
+                  <span aria-hidden="true" className="term-accent">
+                    &gt;{" "}
+                  </span>
                   {photo.caption.trim()}
                 </span>
               ) : null}
@@ -113,12 +118,12 @@ export function PhotoGallery({ photos }: PhotoGalleryProps) {
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center px-4 text-center">
           <Camera
-            className="h-5 w-5 text-white/18"
+            className="h-5 w-5 text-[var(--accent)]/25"
             strokeWidth={1.5}
             aria-hidden="true"
           />
-          <p className="mt-2 text-[11px] text-white/35">
-            The photo wall is empty for now.
+          <p className="mt-2 font-mono text-[10px] text-[color:var(--term-muted)]">
+            no_frames_captured
           </p>
         </div>
       )}
@@ -155,41 +160,48 @@ export function PhotoViewers({ photos }: ViewerProps) {
             />
 
             <div className="relative z-10 flex max-h-[92dvh] w-full max-w-6xl items-center justify-center">
-              <figure className="relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#08070d]/90 shadow-[0_40px_120px_-30px_rgba(0,0,0,0.9)]">
-                <div className="flex items-center justify-between gap-4 border-b border-white/[0.07] px-4 py-3 sm:px-5">
-                  <div className="min-w-0">
-                    <p
-                      id={`${dialogId}-title`}
-                      className="truncate font-display text-[13px] font-medium text-white/85"
-                    >
-                      {title}
-                    </p>
-                    <p className="mt-0.5 font-mono text-[8px] uppercase tracking-[0.14em] text-white/25">
-                      Fullscreen frame
-                    </p>
+              <figure className="photo-lightbox-frame relative flex max-h-[92dvh] w-full flex-col overflow-hidden">
+                <div className="flex items-center justify-between gap-4 border-b border-[color:var(--term-line-soft)] px-4 py-2.5 sm:px-5">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span aria-hidden="true" className="terminal-dots">
+                      <span className="terminal-dot" />
+                      <span className="terminal-dot" />
+                      <span className="terminal-dot" />
+                    </span>
+                    <div className="min-w-0">
+                      <p
+                        id={`${dialogId}-title`}
+                        className="truncate font-mono text-[12px] font-medium text-[color:var(--term-bright)]"
+                      >
+                        {title}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.14em] text-[color:var(--term-muted)]">
+                        [ fullscreen_frame ]
+                      </p>
+                    </div>
                   </div>
                   <CloseButton id={dialogId} label="Close photo" />
                 </div>
 
-                <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black/35 p-3 sm:p-4">
+                <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black/50 p-3 sm:p-4">
                   <img
                     src={photo.imageUrl}
                     alt={photo.alt?.trim() || title}
-                    className="max-h-[68dvh] w-auto max-w-full rounded-lg object-contain"
+                    className="max-h-[68dvh] w-auto max-w-full rounded-[2px] object-contain"
                   />
                 </div>
 
-                <figcaption className="flex items-center justify-between gap-4 border-t border-white/[0.07] px-4 py-3 sm:px-5">
-                  <p className="truncate text-[10px] text-white/35">
-                    {photo.alt?.trim() || "A collected frame."}
+                <figcaption className="flex items-center justify-between gap-4 border-t border-[color:var(--term-line-soft)] px-4 py-2.5 sm:px-5">
+                  <p className="truncate font-mono text-[9px] text-[color:var(--term-muted)]">
+                    {photo.alt?.trim() || "// a collected frame"}
                   </p>
                   <a
                     href={photo.imageUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[8px] uppercase tracking-[0.12em] text-white/35 transition hover:text-white/75"
+                    className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-[color:var(--term-muted)] transition hover:text-[color:var(--term-bright)]"
                   >
-                    Open full size
+                    open_file
                     <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
                   </a>
                 </figcaption>
@@ -217,21 +229,24 @@ export function PhotoViewers({ photos }: ViewerProps) {
             className="absolute inset-0 z-0 cursor-default"
           />
 
-          <div className="relative z-10 flex max-h-[92dvh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#08070d]/92 shadow-[0_40px_120px_-30px_rgba(0,0,0,0.9)]">
-            <div className="flex items-center justify-between gap-4 border-b border-white/[0.07] px-4 py-3.5 sm:px-6">
+          <div className="photo-lightbox-frame relative z-10 flex max-h-[92dvh] w-full max-w-6xl flex-col overflow-hidden">
+            <div className="flex items-center justify-between gap-4 border-b border-[color:var(--term-line-soft)] px-4 py-2.5 sm:px-6">
               <div className="flex items-center gap-2.5">
                 <Images
-                  className="h-4 w-4 text-white/45"
+                  className="h-4 w-4 text-[var(--accent)]/70"
                   strokeWidth={1.7}
                   aria-hidden="true"
                 />
                 <h2
                   id="photo-viewer-all-title"
-                  className="font-display text-[15px] font-semibold tracking-[-0.02em] text-white/90"
+                  className="font-mono text-[12px] font-semibold tracking-[0.12em] text-[color:var(--term-bright)]"
                 >
-                  The photo wall
+                  <span aria-hidden="true" className="term-accent">
+                    $
+                  </span>{" "}
+                  photo_wall
                 </h2>
-                <span className="font-mono text-[8px] text-white/25">
+                <span className="font-mono text-[9px] text-[color:var(--term-muted)]">
                   {photos.length.toString().padStart(2, "0")}
                 </span>
               </div>
@@ -244,7 +259,7 @@ export function PhotoViewers({ photos }: ViewerProps) {
                   key={photo.id}
                   type="button"
                   popoverTarget={`photo-${photo.id}`}
-                  className={`group relative aspect-[4/3] cursor-pointer overflow-hidden rounded-lg border border-white/[0.07] bg-white/[0.02] text-left ${
+                  className={`group relative aspect-[4/3] cursor-pointer overflow-hidden rounded-[2px] border border-[color:var(--term-line-soft)] bg-[#010402] text-left transition hover:border-[color:var(--term-line)] ${
                     index === photos.length - 1 && photos.length % 2 === 1
                       ? "col-span-2 sm:col-span-1"
                       : ""
@@ -258,9 +273,12 @@ export function PhotoViewers({ photos }: ViewerProps) {
                     decoding="async"
                     className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
                   />
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#05040a]/65 to-transparent opacity-70" />
-                  <span className="pointer-events-none absolute inset-x-0 bottom-0 truncate px-2.5 pb-2 text-[9px] text-white/70">
-                    {photo.caption?.trim() || `Frame ${index + 1}`}
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#010402]/80 to-transparent opacity-80" />
+                  <span className="pointer-events-none absolute inset-x-0 bottom-0 truncate px-2.5 pb-2 font-mono text-[9px] text-[color:var(--term-text)]">
+                    <span aria-hidden="true" className="term-accent">
+                      &gt;{" "}
+                    </span>
+                    {photo.caption?.trim() || `frame_${index + 1}`}
                   </span>
                 </button>
               ))}

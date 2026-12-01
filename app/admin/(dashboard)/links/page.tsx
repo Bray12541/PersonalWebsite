@@ -77,8 +77,8 @@ export default async function AdminLinksPage() {
           <Link2 className="h-5 w-5 text-white/20" aria-hidden="true" />
           <p className="text-[13px] text-white/45">No links yet</p>
           <p className="max-w-xs text-[11px] text-white/25">
-            Add the first one above; it appears on the public profile as soon as
-            it is visible.
+            Add the first one above. Saved links are kept here with their click
+            counts.
           </p>
         </div>
       )}
