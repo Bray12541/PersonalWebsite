@@ -15,6 +15,7 @@ export type ProfileEditorValues = {
   nowPlayingUrl: string;
   musicFavorites: string;
   gamingFavorites: string;
+  gameProcesses: string;
   accentColor: string;
   backgroundStyle: string;
   glow: boolean;

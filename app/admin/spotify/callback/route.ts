@@ -34,32 +34,43 @@ export async function GET(request: Request) {
     maxAge: 0,
   });
 
-  function fail(reason: "error" | "state" | "denied") {
+  function fail(reason: "error" | "state" | "denied", detail: string) {
+    // Only codes and flags are logged, never the authorization code or tokens.
+    console.warn(`Spotify connect failed (${reason}): ${detail}`);
     return redirectTo(`/admin/profile?spotify=${reason}`);
   }
 
-  if (oauthError) return fail(oauthError === "access_denied" ? "denied" : "error");
+  if (oauthError) {
+    return fail(
+      oauthError === "access_denied" ? "denied" : "error",
+      `Spotify returned error=${oauthError.slice(0, 80)}`,
+    );
+  }
   if (!code || !state || !expectedState || state !== expectedState) {
-    return fail("state");
+    return fail(
+      "state",
+      `code=${Boolean(code)} state=${Boolean(state)} cookie=${Boolean(expectedState)}`,
+    );
   }
 
-  if (!spotifyConfig().configured) return fail("error");
+  if (!spotifyConfig().configured) return fail("error", "client id or secret missing");
 
   try {
-    const { ok, body } = await requestSpotifyToken({
+    const { ok, status, body } = await requestSpotifyToken({
       grant_type: "authorization_code",
       code,
       redirect_uri: spotifyRedirectUriFor(request),
     });
 
-    if (!ok || !body.refresh_token) return fail("error");
+    if (!ok) return fail("error", `token exchange failed with ${status} ${body.error ?? ""}`);
+    if (!body.refresh_token) return fail("error", "token response had no refresh token");
 
     const profile = await db.profile.findUnique({
       where: { ownerId: owner.id },
       select: { id: true },
     });
 
-    if (!profile) return fail("error");
+    if (!profile) return fail("error", "no profile for this owner");
 
     await db.profile.update({
       where: { id: profile.id },
@@ -76,6 +87,6 @@ export async function GET(request: Request) {
     return redirectTo("/admin/profile?spotify=connected");
   } catch (error) {
     console.error("Spotify callback failed", error);
-    return fail("error");
+    return fail("error", "exception during token exchange");
   }
 }

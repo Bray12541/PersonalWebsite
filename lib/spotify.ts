@@ -14,7 +14,7 @@ export const SPOTIFY_SCOPES = [
 const SPOTIFY_API = "https://api.spotify.com/v1";
 const CALLBACK_PATH = "/admin/spotify/callback";
 /** How long a now-playing answer is shared between visitors. */
-const NOW_PLAYING_TTL_MS = 5_000;
+const NOW_PLAYING_TTL_MS = 3_000;
 
 function readEnv(value: string | undefined) {
   return value?.trim() ?? "";

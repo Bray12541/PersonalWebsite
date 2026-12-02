@@ -14,6 +14,11 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
+  experimental: {
+    // Gallery uploads are resized in the browser first; this leaves headroom
+    // for a large PNG or a browser that cannot resize.
+    serverActions: { bodySizeLimit: "10mb" },
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

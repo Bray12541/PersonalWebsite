@@ -51,7 +51,7 @@ export default async function AdminGuestbookPage() {
       <PageHeader
         eyebrow="Content"
         title="Guestbook"
-        description={`${pending} pending · ${entries.length - pending} published. The public guestbook section is not currently rendered.`}
+        description={`${pending} pending · ${entries.length - pending} published. New messages are published automatically; hide or delete anything you don't want shown.`}
       />
 
       {entries.length > 0 ? (

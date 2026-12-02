@@ -223,6 +223,14 @@ sc.exe start caddy
 
 #### Start at boot
 
+`deploy/start-site.ps1` starts the embedded development PostgreSQL in
+`.data/test-pg` (when present and not already running) and then `next start` on
+`127.0.0.1:3000`, logging to `%LOCALAPPDATA%\Personal`. Run it from a Task Scheduler
+task (program `powershell.exe`, arguments
+`-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File <repo>\deploy\start-site.ps1`,
+trigger **At log on**, no execution time limit). PostgreSQL refuses to run as SYSTEM,
+so run the task as your own account. Alternatively, start each piece separately:
+
 - PostgreSQL as a Windows service, or Docker with `--restart unless-stopped`.
 - Next.js with Task Scheduler → **At startup** → **Run whether user is logged on or
   not** (enter your Windows password when prompted). Program:
@@ -242,22 +250,43 @@ Only ports 80/443 are public; the admin still requires the owner password. Use a
 password, keep Windows and the app updated, and if you do not need remote admin,
 restrict `/admin` to your LAN or a VPN at the router or in Caddy.
 
-### 4. If port forwarding is not available
+### 4. Without port forwarding (Cloudflare Tunnel)
 
-If the router's WAN address is private/`100.64.0.0/10`, or the ISP blocks inbound
-80/443, a direct setup cannot work. Options:
+Use this instead of section 3 if you cannot or do not want to forward ports (for
+example the router's WAN address is private/`100.64.0.0/10`, or the ISP blocks
+inbound 80/443). `cloudflared` on this PC makes an outbound connection to Cloudflare,
+and visitors reach the app through it. It is free, works on your own domain and hides
+your home IP. You do not need port forwards, the firewall rule, Caddy or the Namecheap
+DDNS updater.
 
-- A tunnel provider that allows your own domain, such as ngrok's paid Pay-as-you-go
-  plan. Add the CNAME it gives you at Namecheap, then run
-  `ngrok http --url=https://profile.example.com 3000`. Custom domains are not on
-  ngrok's free plan.
-- Tailscale Funnel (free) publishes the app at a `*.ts.net` hostname, not your own
-  domain. It is useful for a private test URL, but not for `APP_URL` on your domain.
-- Ask the ISP for a public IPv4 address, or use inbound IPv6 if the router supports
-  it. Either way you still need firewall rules and HTTPS.
+The trade-off: Cloudflare terminates HTTPS, so it sees the traffic, including the
+admin login.
 
-A tunnel on your own domain is a paid service; direct port forwarding is the free
-option and is what section 3 sets up.
+1. Create a free Cloudflare account and **Add a domain** (`example.com`, Free plan).
+   Cloudflare shows two nameservers.
+2. Namecheap → **Domain List → Manage → Nameservers → Custom DNS**, enter the two
+   Cloudflare nameservers and save. The domain stays registered at Namecheap; only
+   DNS moves. Wait until Cloudflare marks the domain **Active** (minutes to hours).
+3. In Cloudflare **DNS → Records**, delete any imported `A` record that points at your
+   home IP for the hostname you will use, so the IP is not published.
+4. Cloudflare **Zero Trust → Networks → Tunnels → Create a tunnel → Cloudflared**.
+   Name it, choose **Windows**, and run the `cloudflared service install <token>`
+   command it shows from an elevated PowerShell (install `cloudflared` first with
+   `winget install --id Cloudflare.cloudflared` if it is missing). The token is a
+   secret; do not commit it. The service starts at boot.
+5. In the tunnel, add a **Public hostname**: subdomain empty (or `www`/`profile`),
+   domain `example.com`, service type **HTTP**, URL `127.0.0.1:3000`. Cloudflare
+   creates the DNS record.
+6. Set `APP_URL="https://example.com"` in `.env` and restart the Next.js server.
+
+The app stays bound to `127.0.0.1:3000`. `cloudflared` forwards the visitor's address
+in `X-Forwarded-For`, so login rate limiting still sees real client IPs. To add a
+login in front of `/admin`, create a Cloudflare Access application for
+`example.com/admin*` (free for small use). If you also run Caddy from section 3, stop
+it; it is not needed.
+
+Other options: ngrok supports your own domain only on a paid plan, and Tailscale
+Funnel (free) publishes at a `*.ts.net` hostname rather than your domain.
 
 ## Environment
 
@@ -271,6 +300,7 @@ option and is what section 3 sets up.
 | `DISCORD_CLIENT_SECRET` | no | Discord OAuth app secret for "Connect Discord"      |
 | `SPOTIFY_CLIENT_ID`     | no | Spotify app id for "Connect Spotify"                |
 | `SPOTIFY_CLIENT_SECRET` | no | Spotify app secret for "Connect Spotify"            |
+| `UPLOAD_DIR`            | no | Folder for uploaded gallery photos (`./uploads`)    |
 
 ## Discord avatar and banner
 
@@ -314,6 +344,17 @@ Spotify is disconnected or unreachable it shows the saved track from the form.
 **Disconnect** clears the token. Spotify apps in development mode only work for
 accounts added under **User Management**, so add your own account there.
 
+## Gallery uploads
+
+**Admin → Gallery → Choose photos** opens the camera roll on a phone (or the file
+picker on a computer) and takes several photos at once. The browser resizes each one
+to at most 2560 px and re-encodes it, which also strips EXIF data such as GPS
+location, before uploading it through a guarded server action. The server checks the
+file's bytes (JPEG, PNG, WebP or GIF only, 8 MB max), stores it under a random name in
+`UPLOAD_DIR` (default `./uploads`, git-ignored) and serves it from `/uploads/<name>`.
+Deleting a photo removes its file. Back up `UPLOAD_DIR` together with the database.
+Pasting a link still works through **Use a link**.
+
 ## Scripts
 
 | Script               | Description                                  |
@@ -341,6 +382,7 @@ app/
                                guestbook, account
   admin/discord/               OAuth start + callback
   admin/spotify/               Spotify OAuth start + callback
+  uploads/[name]/route.ts      serves uploaded gallery photos from UPLOAD_DIR
   api/now-playing/route.ts     shared, cached Spotify playback state
 components/
   public/                      personal page sections and brand icons
@@ -409,4 +451,5 @@ Put it behind a TLS-terminating reverse proxy (Caddy, nginx) and point
 `DATABASE_URL` at a persistent PostgreSQL instance. `APP_URL` should be the public
 HTTPS origin so metadata and Open Graph URLs resolve. On a home PC, the Namecheap +
 Caddy setup in **Hosting it yourself → 3** uses Caddy as that reverse proxy and keeps
-the app on your own network.
+the app on your own network; **Hosting it yourself → 4** uses Cloudflare Tunnel
+instead and needs no port forwarding.

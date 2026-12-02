@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { parseGameProcesses } from "@/lib/game-processes";
 import { BACKGROUND_IDS } from "@/lib/theme";
 import { PLATFORM_IDS } from "@/lib/platforms";
 
@@ -63,6 +64,14 @@ export const profileSchema = z.object({
   nowPlayingUrl: optionalUrl,
   musicFavorites: optionalText(1200, "Keep the music list under 1200 characters"),
   gamingFavorites: optionalText(1200, "Keep the gaming list under 1200 characters"),
+  gameProcesses: optionalText(4000, "Keep the game list under 4000 characters").superRefine(
+    (value, context) => {
+      const issue = parseGameProcesses(value).issues[0];
+      if (issue) {
+        context.addIssue({ code: z.ZodIssueCode.custom, message: issue.message });
+      }
+    },
+  ),
   accentColor: z
     .string()
     .trim()
@@ -136,6 +145,27 @@ export const galleryPhotoSchema = z.object({
   visible: z.boolean().default(true),
 });
 
+/** Caption, alt text and visibility for photos uploaded from a device. */
+export const galleryUploadSchema = galleryPhotoSchema.omit({ imageUrl: true });
+
+/** A public guestbook message. Links are refused to keep spam out. */
+export const guestbookSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Add a name")
+    .max(40, "Keep the name under 40 characters"),
+  message: z
+    .string()
+    .trim()
+    .min(2, "Write a message")
+    .max(280, "Keep it under 280 characters")
+    .refine(
+      (value) => !/(https?:\/\/|www\.|\.(com|net|org|ru|xyz|io)\b)/i.test(value),
+      "Links aren't allowed in the guestbook",
+    ),
+});
+
 export const passwordSchema = z
   .object({
     currentPassword: z.string().min(1, "Enter your current password"),
@@ -153,6 +183,17 @@ export const passwordSchema = z
     path: ["newPassword"],
     message: "Choose a password you have not used here",
   });
+
+export const emailChangeSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(1, "Enter an email address")
+    .max(200, "That email is too long")
+    .regex(EMAIL_PATTERN, "Use an email address like you@example.com"),
+  currentPassword: z.string().min(1, "Enter your current password"),
+});
 
 export const loginSchema = z.object({
   email: z.string().trim().min(1, "Enter your email").max(200),

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { requireOwner } from "@/lib/auth/session";
 import { db } from "@/lib/db";
+import { resetGameActivityCache } from "@/lib/game-activity";
 import { resetSpotifyCache } from "@/lib/spotify";
 import { fieldErrors, profileSchema } from "@/lib/validation";
 
@@ -47,6 +48,7 @@ export async function updateProfileAction(
     nowPlayingUrl: formData.get("nowPlayingUrl") ?? "",
     musicFavorites: formData.get("musicFavorites") ?? "",
     gamingFavorites: formData.get("gamingFavorites") ?? "",
+    gameProcesses: formData.get("gameProcesses") ?? "",
     accentColor: formData.get("accentColor") ?? "",
     backgroundStyle: formData.get("backgroundStyle") ?? "",
     glow: formData.get("glow") === "on",
@@ -64,6 +66,7 @@ export async function updateProfileAction(
     data: parsed.data,
   });
 
+  resetGameActivityCache();
   revalidatePath("/");
   revalidatePath("/admin");
   revalidatePath("/admin/profile");

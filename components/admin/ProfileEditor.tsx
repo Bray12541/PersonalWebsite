@@ -452,6 +452,35 @@ export function ProfileEditor({
               />
             </Field>
           </div>
+
+          <div className="mt-4">
+            <Field
+              label="Live game detection"
+              htmlFor="gameProcesses"
+              error={errors.gameProcesses}
+              meta={`${values.gameProcesses.length}/4000`}
+            >
+              <Textarea
+                id="gameProcesses"
+                name="gameProcesses"
+                value={values.gameProcesses}
+                onChange={(event) =>
+                  update("gameProcesses", event.target.value)
+                }
+                maxLength={4000}
+                rows={5}
+                spellCheck={false}
+                className="font-mono text-[12px]"
+                placeholder={"eldenring.exe | Elden Ring | /gaming-cover.jpg\ncs2.exe | Counter-Strike 2\nhades2.exe | Hades II"}
+              />
+              <p className="text-[11px] leading-relaxed text-white/35">
+                One game per line: <code>process.exe | Title | cover image</code>.
+                While one of these runs on this PC, Currently Playing shows it
+                live; otherwise the In rotation line above is used. Find the
+                .exe name in Task Manager → Details.
+              </p>
+            </Field>
+          </div>
         </Section>
 
         <Section

@@ -2,10 +2,10 @@ import type { CSSProperties } from "react";
 
 import { AboutSection } from "@/components/public/AboutSection";
 import { NowPlaying } from "@/components/public/NowPlaying";
-import { PhotoDialogFocus } from "@/components/public/PhotoDialogFocus";
-import { PhotoGallery, PhotoViewers } from "@/components/public/PhotoGallery";
+import { Guestbook } from "@/components/public/Guestbook";
 import { PlayingCard } from "@/components/public/PlayingCard";
 import { ProfileHero } from "@/components/public/ProfileHero";
+import { RecentGames } from "@/components/public/RecentGames";
 import { SetupCard } from "@/components/public/SetupCard";
 import { TerminalBackdrop } from "@/components/public/TerminalBackdrop";
 import { ViewCounter } from "@/components/public/ViewCounter";
@@ -53,18 +53,17 @@ export function ProfileCard({ profile }: ProfileCardProps) {
             </div>
 
             <div className="dashboard-row-secondary">
-              <PhotoGallery photos={profile.galleryPhotos} />
+              <Guestbook />
               <div className="dashboard-stack">
                 <SetupCard profile={profile} />
                 <PlayingCard profile={profile} />
+                <RecentGames />
               </div>
             </div>
           </div>
         </main>
       </div>
 
-      <PhotoViewers photos={profile.galleryPhotos} />
-      <PhotoDialogFocus />
       <ViewCounter />
     </div>
   );

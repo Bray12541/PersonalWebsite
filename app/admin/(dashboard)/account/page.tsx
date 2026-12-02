@@ -2,6 +2,7 @@ import { LogOut, MonitorSmartphone } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
+import { EmailForm } from "@/components/admin/EmailForm";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { PasswordForm } from "@/components/admin/PasswordForm";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -28,7 +29,10 @@ export default async function AdminAccountPage() {
       />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.92fr)] lg:items-start">
-        <PasswordForm />
+        <div className="space-y-4">
+          <EmailForm email={owner.email} />
+          <PasswordForm />
+        </div>
 
         <section className="panel p-5 sm:p-6">
           <div className="flex items-start gap-3">

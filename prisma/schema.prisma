@@ -47,6 +47,9 @@ model Profile {
   spotifyRefreshToken  String?
   spotifyConnectedAt   DateTime?
   gamingFavorites      String?
+  // Live game detection on the host PC: one "process.exe | Title | cover" per
+  // line. Read by lib/game-activity.ts; never sent to the public page as-is.
+  gameProcesses        String?
   accentColor          String           @default("#8b5cf6")
   backgroundStyle      String           @default("aurora")
   glow                 Boolean          @default(true)
@@ -59,6 +62,7 @@ model Profile {
   links                SocialLink[]
   galleryPhotos        GalleryPhoto[]
   guestbookEntries     GuestbookEntry[]
+  gameSessions         GameSession[]
 
   @@map("profiles")
 }
@@ -122,4 +126,23 @@ model Session {
   @@index([ownerId])
   @@index([expiresAt])
   @@map("sessions")
+}
+
+/// One play session of a detected game, recorded by lib/game-activity.ts.
+model GameSession {
+  id        String   @id @default(cuid())
+  profileId String
+  /// "discord:<app id>" or "list:<exe>"; groups sessions of the same game.
+  gameKey   String
+  title     String
+  coverUrl  String?
+  /// When the game's process started; with gameKey it identifies the session.
+  startedAt DateTime
+  /// Last time the game was seen running.
+  endedAt   DateTime
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, gameKey, startedAt])
+  @@index([profileId, endedAt])
+  @@map("game_sessions")
 }

@@ -16,31 +16,18 @@ export function ProfileHero({ profile, accent, loads }: ProfileHeroProps) {
   const initial = profile.displayName.trim().charAt(0).toUpperCase() || "P";
 
   return (
-    <section className="dashboard-hero relative overflow-hidden">
+    <section className="dashboard-hero relative z-[80] overflow-hidden">
       <img
         src={banner}
         alt=""
-        className="dashboard-hero-banner absolute inset-0 h-full w-full object-cover object-[center_42%]"
-      />
-      <div aria-hidden="true" className="dashboard-hero-tint absolute inset-0" />
-      <div
-        aria-hidden="true"
-        className="dashboard-hero-haze pointer-events-none absolute inset-0"
+        className="absolute inset-0 h-full w-full object-cover object-[center_42%]"
       />
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-[linear-gradient(90deg,rgba(1,5,3,0.94)_0%,rgba(1,5,3,0.66)_44%,rgba(1,5,3,0.34)_78%,rgba(1,5,3,0.58)_100%)]"
-      />
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-[linear-gradient(0deg,#020604_0%,rgba(2,6,4,0.62)_30%,rgba(2,6,4,0.12)_100%)]"
-      />
-      <div
-        aria-hidden="true"
-        className="dashboard-hero-scanlines absolute inset-0"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-[linear-gradient(0deg,#020604_0%,transparent_100%)]"
       />
 
-      <div className="relative z-10 flex min-h-[440px] flex-col">
+      <div className="dashboard-hero-body relative z-10 flex flex-col">
         <div className="dashboard-hero-bar flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-4 py-2.5 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <span aria-hidden="true" className="terminal-dots">

@@ -123,6 +123,7 @@ export default async function AdminProfilePage({
     nowPlayingUrl: profile.nowPlayingUrl ?? "",
     musicFavorites: profile.musicFavorites ?? "",
     gamingFavorites: profile.gamingFavorites ?? "",
+    gameProcesses: profile.gameProcesses ?? "",
     accentColor: profile.accentColor,
     backgroundStyle: profile.backgroundStyle,
     glow: profile.glow,

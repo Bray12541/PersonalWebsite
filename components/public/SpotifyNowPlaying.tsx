@@ -15,7 +15,9 @@ type SpotifyNowPlayingProps = {
   saved: ListeningTrack | null;
 };
 
-const POLL_INTERVAL_MS = 15_000;
+// Track changes show up within a few seconds. The server shares one Spotify
+// answer between all visitors (see NOW_PLAYING_TTL_MS), so this stays cheap.
+const POLL_INTERVAL_MS = 4_000;
 
 function formatTime(ms: number) {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
