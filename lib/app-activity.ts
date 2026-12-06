@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 
 import { db } from "@/lib/db";
 import { runningGames } from "@/lib/game-activity";
+import { mediaCommand, mediaRemote } from "@/lib/media";
 import { runningProcesses } from "@/lib/processes";
 import { parseTrackedApps, type TrackedApp } from "@/lib/tracked-apps";
 
@@ -145,9 +146,17 @@ export async function getAppIcon(processName: string): Promise<Buffer | null> {
   if (iconCache.has(name)) return iconCache.get(name) ?? null;
 
   const path = seenPaths.get(name);
-  if (!path || process.platform !== "win32") return null;
+  if (!path || (process.platform !== "win32" && !mediaRemote())) return null;
 
   let icon: Buffer | null = null;
+  // Split hosting: the program runs on the owner's PC, so ask it for the icon.
+  if (mediaRemote()) {
+    const result = await mediaCommand("icon", { path });
+    const data = result.ok && typeof result.data.png === "string" ? Buffer.from(result.data.png, "base64") : null;
+    icon = data && data.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? data : null;
+    if (result.ok) iconCache.set(name, icon);
+    return icon;
+  }
   try {
     const { stdout } = await execFileAsync(
       "powershell.exe",

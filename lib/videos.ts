@@ -9,6 +9,7 @@ import { Readable } from "node:stream";
 
 import { readControlSettings } from "@/lib/control";
 import { db } from "@/lib/db";
+import { MEDIA_UPLOAD_MESSAGE, mediaCommand, mediaRemote } from "@/lib/media";
 
 // Storage, conversion and streaming for the "Movies & more" tab. This is the
 // only module that touches VIDEO_DIR. Uploads arrive in chunks (Cloudflare
@@ -66,6 +67,7 @@ export async function appendChunk(
   body: ReadableStream<Uint8Array> | null,
   expectedTotal: number,
 ): Promise<{ ok: true; received: number } | { ok: false; status: number; error: string; received: number }> {
+  if (mediaRemote()) return { ok: false, status: 409, error: MEDIA_UPLOAD_MESSAGE, received: 0 };
   const received = await receivedBytes(id);
   if (offset !== received) {
     return { ok: false, status: 409, error: "Offset mismatch", received };
@@ -355,6 +357,11 @@ async function route(id: string) {
 }
 
 export function queueVideo(id: string) {
+  // Split hosting: the movie PC converts; ask it to try again.
+  if (mediaRemote()) {
+    void mediaCommand("retry", { id });
+    return;
+  }
   if (queued.has(id)) return;
   queued.add(id);
   void route(id);
@@ -367,6 +374,9 @@ export function resumeVideoQueue() {
 
 /** What the conversion queue is doing, for Personal Control. */
 export function videoQueueState() {
+  if (mediaRemote()) {
+    return { paused: false, converting: [] as string[], waiting: [] as string[] };
+  }
   return {
     paused: readControlSettings().videoQueuePaused,
     converting: [...converting.keys()],
@@ -380,6 +390,7 @@ export function videoQueueState() {
  * until it is deleted in the admin.
  */
 export async function cancelVideoConversion(id: string) {
+  if (mediaRemote()) return (await mediaCommand("cancel", { id })).ok;
   let found = false;
   for (const lane of [lightLane, heavyLane]) {
     const index = lane.findIndex((job) => job.id === id);
@@ -407,6 +418,7 @@ export async function cancelVideoConversion(id: string) {
 
 /** After a restart, pick up anything that was queued or mid-conversion. */
 export async function resumeVideoProcessing() {
+  if (mediaRemote()) return; // the movie PC resumes its own work
   const pending = await db.video.findMany({
     where: { status: { in: ["queued", "processing"] } },
     orderBy: { createdAt: "asc" },
@@ -432,6 +444,11 @@ export async function deleteVideoFiles(video: {
   fileName: string | null;
   posterName: string | null;
 }) {
+  if (mediaRemote()) {
+    const names = [video.fileName, video.posterName].filter((name): name is string => Boolean(name && NAME_PATTERN.test(name)));
+    await mediaCommand("delete", { id: video.id, names });
+    return;
+  }
   const directory = videoDir();
   await unlink(partPath(video.id)).catch(() => {});
   for (const name of [video.fileName, video.posterName]) {

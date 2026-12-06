@@ -9,6 +9,8 @@ import { promisify } from "node:util";
 import { readControlSettings } from "@/lib/control";
 import { db } from "@/lib/db";
 import { appOrigin, requestOrigin } from "@/lib/discord";
+import { mediaRemote } from "@/lib/media";
+import { freshPcReport } from "@/lib/pc-report";
 
 export const SPOTIFY_AUTHORIZE_URL = "https://accounts.spotify.com/authorize";
 export const SPOTIFY_TOKEN_URL = "https://accounts.spotify.com/api/token";
@@ -324,6 +326,10 @@ async function powershell(script: string) {
 }
 
 async function mediaSession(): Promise<MediaSession | null> {
+  if (mediaRemote()) {
+    const media = freshPcReport()?.media;
+    return media?.title && media.artist ? media : null;
+  }
   if (process.platform !== "win32") return null;
   try {
     const value = JSON.parse(await powershell(MEDIA_SESSION_SCRIPT)) as MediaSession;
@@ -342,11 +348,13 @@ const IDLE_WINDOW_TITLES = new Set([
 ]);
 
 async function windowTitleTrack(): Promise<{ title: string; artist: string } | null> {
-  if (process.platform !== "win32") return null;
+  if (process.platform !== "win32" && !mediaRemote()) return null;
   try {
-    const windowTitle = await powershell(
-      "Get-Process Spotify -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle } | Select-Object -First 1 -ExpandProperty MainWindowTitle",
-    );
+    const windowTitle = mediaRemote()
+      ? (freshPcReport()?.spotifyWindowTitle ?? "").trim()
+      : await powershell(
+          "Get-Process Spotify -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle } | Select-Object -First 1 -ExpandProperty MainWindowTitle",
+        );
     if (!windowTitle || IDLE_WINDOW_TITLES.has(windowTitle.toLowerCase())) return null;
     const separator = windowTitle.indexOf(" - ");
     if (separator <= 0) return null;

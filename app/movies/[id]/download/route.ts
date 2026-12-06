@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { mediaRemote, signedMediaUrl } from "@/lib/media";
 import { sisUnlocked } from "@/lib/sis-movies";
 import { streamVideoFile } from "@/lib/videos";
 
@@ -30,6 +31,10 @@ export async function GET(
   });
   if (publicVideo) {
     if (publicVideo.sisOnly && !(await sisUnlocked())) return new Response("Not found", { status: 404 });
+    if (publicVideo.fileName && mediaRemote()) {
+      const url = signedMediaUrl(publicVideo.fileName, publicVideo.title);
+      if (url) return new Response(null, { status: 302, headers: { Location: url, "Cache-Control": "no-store" } });
+    }
     const response = await attachment(publicVideo, request);
     return response ? withDownloadHeaders(response, publicVideo.title) : new Response("Not found", { status: 404 });
   }

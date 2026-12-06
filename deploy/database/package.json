@@ -1,0 +1,8 @@
+{
+  "name": "personal-database",
+  "private": true,
+  "description": "Embedded PostgreSQL for the Personal site. deploy/setup-host.ps1 copies this into .data/test-pg and installs it.",
+  "dependencies": {
+    "embedded-postgres": "19.0.0-beta.20"
+  }
+}

@@ -1,6 +1,5 @@
 import { cookies } from "next/headers";
 
-import { requireOwner } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import {
   DISCORD_STATE_COOKIE,
@@ -25,7 +24,6 @@ type DiscordUser = {
 };
 
 export async function GET(request: Request) {
-  const { owner } = await requireOwner();
 
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
@@ -46,7 +44,7 @@ export async function GET(request: Request) {
   });
 
   function fail(reason: "error" | "state" | "empty") {
-    return redirectTo(`/admin/profile?discord=${reason}`);
+    return redirectTo(`/connect/done?service=discord&result=${reason}`);
   }
 
   if (oauthError) return fail("error");
@@ -96,8 +94,8 @@ export async function GET(request: Request) {
 
     if (!avatarUrl && !bannerUrl) return fail("empty");
 
-    const profile = await db.profile.findUnique({
-      where: { ownerId: owner.id },
+    const profile = await db.profile.findFirst({
+      orderBy: { createdAt: "asc" },
       select: { id: true },
     });
 
@@ -111,7 +109,7 @@ export async function GET(request: Request) {
       },
     });
 
-    return redirectTo("/admin/profile?discord=connected");
+    return redirectTo("/connect/done?service=discord&result=connected");
   } catch (error) {
     console.error("Discord callback failed", error);
     return fail("error");

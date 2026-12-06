@@ -5,6 +5,8 @@ import os from "node:os";
 import { promisify } from "node:util";
 
 import type { SystemUsage } from "@/lib/system-types";
+import { mediaRemote } from "@/lib/media";
+import { freshPcReport } from "@/lib/pc-report";
 import { clamp } from "@/lib/utils";
 
 export type { SystemUsage } from "@/lib/system-types";
@@ -197,6 +199,17 @@ async function collectUsage(): Promise<SystemUsage> {
 }
 
 export async function getSystemUsage(): Promise<SystemUsage> {
+  // Split hosting: show the owner's PC, not the one serving the site.
+  if (mediaRemote()) {
+    const system = freshPcReport()?.system;
+    return system
+      ? { ...system, sampledAt: new Date().toISOString() }
+      : {
+          cpu: null, memory: null, memoryUsedBytes: 0, memoryTotalBytes: 0, gpu: null,
+          gpuMemoryUsedMb: null, gpuMemoryTotalMb: null, gpuTemperatureC: null,
+          sampledAt: new Date().toISOString(),
+        };
+  }
   if (cachedUsage && Date.now() - cachedUsage.at < USAGE_TTL_MS) {
     return cachedUsage.value;
   }

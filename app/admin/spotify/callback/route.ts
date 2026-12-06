@@ -1,7 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 
-import { requireOwner } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { redirectTo } from "@/lib/discord";
 import {
@@ -15,7 +14,6 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const { owner } = await requireOwner();
 
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
@@ -37,7 +35,7 @@ export async function GET(request: Request) {
   function fail(reason: "error" | "state" | "denied", detail: string) {
     // Only codes and flags are logged, never the authorization code or tokens.
     console.warn(`Spotify connect failed (${reason}): ${detail}`);
-    return redirectTo(`/admin/profile?spotify=${reason}`);
+    return redirectTo(`/connect/done?service=spotify&result=${reason}`);
   }
 
   if (oauthError) {
@@ -65,8 +63,8 @@ export async function GET(request: Request) {
     if (!ok) return fail("error", `token exchange failed with ${status} ${body.error ?? ""}`);
     if (!body.refresh_token) return fail("error", "token response had no refresh token");
 
-    const profile = await db.profile.findUnique({
-      where: { ownerId: owner.id },
+    const profile = await db.profile.findFirst({
+      orderBy: { createdAt: "asc" },
       select: { id: true },
     });
 
@@ -82,9 +80,8 @@ export async function GET(request: Request) {
 
     resetSpotifyCache();
     revalidatePath("/");
-    revalidatePath("/admin/profile");
 
-    return redirectTo("/admin/profile?spotify=connected");
+    return redirectTo("/connect/done?service=spotify&result=connected");
   } catch (error) {
     console.error("Spotify callback failed", error);
     return fail("error", "exception during token exchange");

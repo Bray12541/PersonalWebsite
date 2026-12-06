@@ -4,6 +4,8 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
 import { activeCustomStatus } from "@/lib/control";
+import { mediaRemote } from "@/lib/media";
+import { remoteIdleMs } from "@/lib/pc-report";
 import { getRecentGames } from "@/lib/profile";
 
 /**
@@ -38,6 +40,9 @@ const IDLE_SCRIPT =
   "[PersonalIdle]::Ms()";
 
 async function windowsIdleMs(): Promise<number | null> {
+  // Split hosting: the owner's PC reports its idle time; while it's off, the
+  // last report ages, so the hero shows "last seen" from when it went quiet.
+  if (mediaRemote()) return remoteIdleMs();
   if (process.platform !== "win32") return null;
   try {
     const { stdout } = await execFileAsync(

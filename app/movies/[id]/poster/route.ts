@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { mediaRemote, signedMediaUrl } from "@/lib/media";
 import { sisUnlocked } from "@/lib/sis-movies";
 import { streamVideoFile } from "@/lib/videos";
 
@@ -16,6 +17,10 @@ export async function GET(
   });
   if (video?.sisOnly && !(await sisUnlocked())) {
     return new Response("Not found", { status: 404 });
+  }
+  if (video?.posterName && mediaRemote()) {
+    const url = signedMediaUrl(video.posterName);
+    if (url) return new Response(null, { status: 302, headers: { Location: url, "Cache-Control": "private, max-age=3600" } });
   }
   const response = video?.posterName
     ? await streamVideoFile(video.posterName, null)

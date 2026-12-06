@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 
 import { requireOwner } from "@/lib/auth/session";
+import { consumeConnectTicket } from "@/lib/connect-ticket";
 import { redirectTo } from "@/lib/discord";
 import {
   SPOTIFY_AUTHORIZE_URL,
@@ -14,11 +15,19 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  await requireOwner();
+  // Started from Personal Control (one-time ticket) or from the signed-in admin.
+  const ticket = new URL(request.url).searchParams.get("ticket");
+  if (ticket) {
+    if (!consumeConnectTicket("spotify", ticket)) {
+      return redirectTo("/connect/done?service=spotify&result=expired");
+    }
+  } else {
+    await requireOwner();
+  }
 
   const { clientId, configured } = spotifyConfig();
   if (!configured) {
-    return redirectTo("/admin/profile");
+    return redirectTo("/connect/done?service=spotify&result=error");
   }
 
   const state = randomBytes(24).toString("base64url");

@@ -19,3 +19,6 @@ uploads/
 # Personal Control build output
 deploy/control/PersonalControl.exe
 deploy/control/app.ico
+
+# Movie server settings (secret)
+deploy/media/media.env

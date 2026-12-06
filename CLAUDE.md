@@ -59,6 +59,18 @@ before finishing a change. Database work: `bun run db:migrate`, `bun run db:seed
   `/movies?tab=suggestions` lists visitor suggestions (`MovieSuggestion`:
   open / added / declined, managed in Admin → Movies). The admin uploader
   takes many files or whole folders and sends two at a time.
+- Split hosting (`deploy/MOVING.md`): with `MEDIA_URL` and `MEDIA_SECRET` set,
+  the site runs on a host PC while the movie files stay on the owner's PC,
+  which runs `deploy/media/media-server.mjs` (plain Node, no packages). The
+  site never stores or streams video then: `lib/media.ts` signs 12-hour links
+  to the movie server after the usual checks, and sends it signed commands
+  (delete, cancel, retry, app icon). The movie server converts files dropped
+  into `VIDEO_DIR\inbox` (`inbox\sis` for Sis Movies) and reports to the
+  signed `/api/media` route, which also takes its PC report every 3 s
+  (`lib/pc-report.ts`, memory only). `lib/system.ts`, `lib/processes.ts`,
+  `lib/presence.ts`, Spotify's desktop fallback and app icons read that report
+  instead of the host's own Windows session. The host updates itself from
+  GitHub with `deploy/update-site.ps1` (rolls back a failed build).
 - `lib/spotify.ts` is server-only. It owns the Spotify refresh token and the shared,
   briefly cached now-playing state. Never select `spotifyRefreshToken` outside it,
   the OAuth callback and the disconnect action; public code only sees

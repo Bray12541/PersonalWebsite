@@ -3,6 +3,9 @@ import "server-only";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
+import { mediaRemote } from "@/lib/media";
+import { freshPcReport } from "@/lib/pc-report";
+
 // The host PC's running programs, shared by game detection and the open-apps
 // panel. The list itself never leaves the server: callers match it against
 // the owner's lists and only pass on what matched.
@@ -28,6 +31,8 @@ const SCRIPT =
   "\"$($_.Path)|$t|$w\" }";
 
 async function snapshot(): Promise<RunningProcess[] | null> {
+  // Split hosting: the owner's PC reports its programs (none while it's off).
+  if (mediaRemote()) return freshPcReport()?.processes ?? [];
   if (process.platform !== "win32") return null;
 
   const { stdout } = await execFileAsync(

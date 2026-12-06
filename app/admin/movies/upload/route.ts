@@ -1,3 +1,4 @@
+import { MEDIA_UPLOAD_MESSAGE, mediaRemote } from "@/lib/media";
 import { db } from "@/lib/db";
 import { fieldErrors, videoUploadSchema } from "@/lib/validation";
 import { CHUNK_BYTES } from "@/lib/videos";
@@ -11,6 +12,9 @@ export const runtime = "nodejs";
 export async function POST(request: Request) {
   const guard = await guardUpload(request);
   if (guard.error) return guard.error;
+  if (mediaRemote()) {
+    return Response.json({ ok: false, error: MEDIA_UPLOAD_MESSAGE, fieldErrors: { file: MEDIA_UPLOAD_MESSAGE } }, { status: 409 });
+  }
 
   const body = (await request.json().catch(() => null)) as Record<
     string,

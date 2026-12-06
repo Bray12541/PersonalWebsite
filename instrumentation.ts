@@ -9,6 +9,8 @@ export async function register() {
   // like this.
   if (process.env.NEXT_RUNTIME === "nodejs") {
     if (process.env.NODE_ENV !== "production") return;
+    // A second copy of the site (for testing) must not sample games twice.
+    if (process.env.PERSONAL_NO_BACKGROUND === "1") return;
 
     const { startGameSampler } = await import("@/lib/game-activity");
     startGameSampler();

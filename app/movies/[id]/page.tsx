@@ -7,6 +7,7 @@ import { MaintenancePage, maintenanceOn } from "@/components/public/MaintenanceP
 import { MoviesShell } from "@/components/public/MoviesShell";
 import { VideoPlayer } from "@/components/public/VideoPlayer";
 import { getPublicVideo } from "@/lib/profile";
+import { mediaRemote, signedMediaUrl } from "@/lib/media";
 import { sisUnlocked } from "@/lib/sis-movies";
 import { formatDuration, recordVideoView } from "@/lib/videos";
 
@@ -43,7 +44,10 @@ export default async function WatchPage({ params }: Params) {
       <div className="dashboard-card overflow-hidden">
         <VideoPlayer
           id={video.id}
-          src={`/movies/${video.id}/stream`}
+          src={
+            (mediaRemote() && video.fileName && signedMediaUrl(video.fileName)) ||
+            `/movies/${video.id}/stream`
+          }
           type={type}
           poster={video.posterName ? `/movies/${video.id}/poster?v=2` : undefined}
         />
