@@ -9,7 +9,10 @@ import {
   UserRound,
 } from "lucide-react";
 
+import { SocialIcon } from "@/components/public/SocialIcon";
+import { defaultLinkLabel } from "@/lib/platforms";
 import type { PublicProfile } from "@/lib/profile";
+import { DISCORD_HANDLE } from "@/lib/validation";
 
 type AboutSectionProps = {
   profile: PublicProfile;
@@ -27,8 +30,14 @@ function interestIcon(interest: string) {
   return Sparkles;
 }
 
+/** A Discord username has no profile URL, so it is shown, not linked. */
+function isHandle(platform: string, url: string) {
+  return platform === "discord" && DISCORD_HANDLE.test(url.trim());
+}
+
 export function AboutSection({ profile, interests }: AboutSectionProps) {
   const visibleInterests = interests.slice(0, 6);
+  const links = profile.links;
 
   return (
     <section
@@ -63,6 +72,49 @@ export function AboutSection({ profile, interests }: AboutSectionProps) {
           </p>
         )}
       </div>
+
+      {links.length > 0 ? (
+        <div className="relative z-10 mt-5">
+          <p className="term-label">{"// find_me"}</p>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {links.map((link) => {
+              const label = link.label?.trim() || defaultLinkLabel(link.platform);
+              const icon = (
+                <SocialIcon
+                  platform={link.platform}
+                  className="h-3.5 w-3.5 text-[var(--accent)]"
+                />
+              );
+
+              return (
+                <li key={link.id}>
+                  {!isHandle(link.platform, link.url) ? (
+                    <a
+                      href={`/go/${link.id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="term-link-button"
+                    >
+                      {icon}
+                      {label}
+                      <span aria-hidden="true" className="text-[var(--accent)]/60">
+                        ↗
+                      </span>
+                    </a>
+                  ) : (
+                    // A bare handle (e.g. a Discord username) has no link.
+                    <span className="term-link-button" title={`${label} username`}>
+                      {icon}
+                      <span className="sr-only">{label}: </span>
+                      {link.url.trim().replace(/^@?/, "@")}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
 
       {visibleInterests.length > 0 ? (
         <div className="relative z-10 mt-auto pt-6">

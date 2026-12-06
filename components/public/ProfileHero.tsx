@@ -1,18 +1,36 @@
 /* eslint-disable @next/next/no-img-element */
 
+import Link from "next/link";
+
 import { LiveStats } from "@/components/public/LiveStats";
-import { safeImage } from "@/lib/image-source";
+import { PresenceBadge } from "@/components/public/PresenceBadge";
+import { TaskList } from "@/components/public/TaskList";
+import { safeImage, uploadSrc } from "@/lib/image-source";
 import type { PublicProfile } from "@/lib/profile";
+import { parseTrackedApps } from "@/lib/tracked-apps";
 
 type ProfileHeroProps = {
   profile: PublicProfile;
   accent: string;
   loads: number[];
+  tagline: string;
+  showTasklist: boolean;
+  showStats: boolean;
+  drift: boolean;
 };
 
-export function ProfileHero({ profile, accent, loads }: ProfileHeroProps) {
+export function ProfileHero({
+  profile,
+  accent,
+  loads,
+  tagline,
+  showTasklist,
+  showStats,
+  drift,
+}: ProfileHeroProps) {
   const banner = safeImage(profile.bannerUrl, "/banner.jpg");
-  const avatar = profile.avatarUrl?.trim();
+  const avatar = uploadSrc(profile.avatarUrl?.trim());
+  const hasTasklist = showTasklist && parseTrackedApps(profile.trackedApps).apps.length > 0;
   const initial = profile.displayName.trim().charAt(0).toUpperCase() || "P";
 
   return (
@@ -20,12 +38,17 @@ export function ProfileHero({ profile, accent, loads }: ProfileHeroProps) {
       <img
         src={banner}
         alt=""
-        className="absolute inset-0 h-full w-full object-cover object-[center_42%]"
+        className={`${drift ? "hero-drift " : ""}hero-banner absolute inset-0 h-full w-full object-cover object-[center_42%]`}
       />
+      <div aria-hidden="true" className="hero-banner-tint pointer-events-none absolute inset-0" />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-[linear-gradient(0deg,#020604_0%,transparent_100%)]"
       />
+      {profile.backgroundTrackUrl ? (
+        // BackgroundMusic draws the track's spectrum here while it plays.
+        <canvas data-visualizer aria-hidden="true" className="hero-visualizer" />
+      ) : null}
 
       <div className="dashboard-hero-body relative z-10 flex flex-col">
         <div className="dashboard-hero-bar flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-4 py-2.5 sm:px-6 lg:px-8">
@@ -41,29 +64,35 @@ export function ProfileHero({ profile, accent, loads }: ProfileHeroProps) {
           </div>
 
           <div className="flex items-center gap-3 font-mono text-[9px] tracking-[0.18em] text-[color:var(--term-faint)]">
+            <Link
+              href="/movies"
+              className="rounded-sm border border-[var(--accent)]/50 bg-[#010402]/70 px-2.5 py-1 text-[10px] text-[color:var(--term-bright)] transition hover:border-[var(--accent)] hover:shadow-[0_0_10px_var(--accent)]"
+            >
+              <span aria-hidden="true" className="term-accent">
+                &gt;{" "}
+              </span>
+              movies_&amp;_more
+            </Link>
             <span className="hidden sm:inline">tty1</span>
             <span className="hidden sm:inline">132×38</span>
-            <span className="flex items-center gap-1.5 text-[color:var(--term-accent)]">
-              <span aria-hidden="true" className="terminal-led" />
-              session
-            </span>
+            <PresenceBadge />
           </div>
         </div>
 
         <div className="flex flex-1 flex-col justify-end gap-8 p-5 pb-8 pt-10 sm:p-8 sm:pb-9 lg:p-10 lg:pb-10">
           <div className="flex flex-col gap-9 min-[1180px]:flex-row min-[1180px]:items-end min-[1180px]:justify-between min-[1180px]:gap-12">
             <div className="motion-hero flex min-w-0 flex-col gap-7 sm:flex-row sm:items-center sm:gap-8">
-              <div className="relative shrink-0">
+              <div className="relative shrink-0 self-start sm:self-auto">
                 <div className="dashboard-avatar-ring relative h-28 w-28 overflow-hidden rounded-full p-[3px] sm:h-32 sm:w-32 lg:h-36 lg:w-36">
                   {avatar ? (
                     <img
                       src={avatar}
                       alt={`${profile.displayName}'s avatar`}
-                      className="h-full w-full rounded-full object-cover"
+                      className="avatar-glitch h-full w-full rounded-full object-cover"
                     />
                   ) : (
                     <div
-                      className="flex h-full w-full items-center justify-center rounded-full font-mono text-5xl font-bold text-[#021008]"
+                      className="avatar-glitch flex h-full w-full items-center justify-center rounded-full font-mono text-5xl font-bold text-[#021008]"
                       style={{
                         backgroundImage: `linear-gradient(145deg, color-mix(in srgb, ${accent} 82%, white), color-mix(in srgb, ${accent} 38%, #021008))`,
                       }}
@@ -74,7 +103,7 @@ export function ProfileHero({ profile, accent, loads }: ProfileHeroProps) {
                 </div>
                 <span
                   aria-hidden="true"
-                  className="absolute bottom-2 right-2 h-3 w-3 rounded-full border-[3px] border-[#020604] bg-[var(--accent)] shadow-[0_0_12px_var(--accent)] sm:h-3.5 sm:w-3.5"
+                  className="avatar-ping absolute bottom-2 right-2 h-3 w-3 rounded-full border-[3px] border-[#020604] bg-[var(--accent)] shadow-[0_0_12px_var(--accent)] sm:h-3.5 sm:w-3.5"
                 />
               </div>
 
@@ -89,10 +118,21 @@ export function ProfileHero({ profile, accent, loads }: ProfileHeroProps) {
                   <span className="min-w-0 break-words">{profile.displayName}</span>
                   <span aria-hidden="true" className="terminal-caret" />
                 </h1>
+                {tagline ? (
+                  <p className="hero-tagline mt-3 font-mono text-[12px] tracking-[0.06em] text-[color:var(--term-text)] sm:text-[13px]">
+                    <span aria-hidden="true" className="term-accent">
+                      &gt;{" "}
+                    </span>
+                    <span className="hero-tagline-text">{tagline}</span>
+                  </p>
+                ) : null}
               </div>
             </div>
 
-            <LiveStats fallbackLoads={loads} />
+            <div className="flex w-full flex-col gap-4 sm:flex-row sm:items-stretch min-[1180px]:w-auto">
+              {hasTasklist ? <TaskList /> : null}
+              {showStats ? <LiveStats fallbackLoads={loads} /> : null}
+            </div>
           </div>
         </div>
       </div>

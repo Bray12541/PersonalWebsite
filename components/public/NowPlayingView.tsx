@@ -145,11 +145,13 @@ export function NowPlayingView({
           ) : (
             <>
               <h3 className="text-[16px] font-semibold text-[color:var(--term-text)]">
-                nothing_on_repeat
+                {label === "last_played" ? "nothing_played_yet" : "nothing_on_repeat"}
                 <span aria-hidden="true" className="terminal-caret ml-1.5" />
               </h3>
               <p className="mt-2 text-[11px] leading-relaxed text-[color:var(--term-muted)]">
-                Check back after the next good recommendation.
+                {label === "last_played"
+                  ? "The next song on Spotify shows up here."
+                  : "Check back after the next good recommendation."}
               </p>
             </>
           )}

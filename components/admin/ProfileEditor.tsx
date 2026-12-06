@@ -35,6 +35,7 @@ import {
   isBackgroundId,
   safeAccent,
 } from "@/lib/theme";
+import { labelFromProcess, parseTrackedApps } from "@/lib/tracked-apps";
 import { cn } from "@/lib/utils";
 
 type ProfileEditorProps = {
@@ -44,6 +45,8 @@ type ProfileEditorProps = {
   spotifyConfigured: boolean;
   spotifyConnectedAt: string | null;
   spotifyRedirect: string | null;
+  /** Programs with a window open on this PC right now (admin only). */
+  runningApps: string[];
 };
 
 const initialState: ProfileActionState = {};
@@ -84,6 +87,7 @@ export function ProfileEditor({
   spotifyConfigured,
   spotifyConnectedAt,
   spotifyRedirect,
+  runningApps,
 }: ProfileEditorProps) {
   const [values, setValues] = useState<ProfileEditorValues>(initialValues);
   const [dirty, setDirty] = useState(false);
@@ -99,6 +103,17 @@ export function ProfileEditor({
   ) {
     setValues((current) => ({ ...current, [key]: value }));
     setDirty(true);
+  }
+
+  const listedApps = new Set(
+    parseTrackedApps(values.trackedApps).apps.map((app) => app.process),
+  );
+  const suggestedApps = runningApps.filter((name) => !listedApps.has(name));
+
+  function addTrackedApp(name: string) {
+    const current = values.trackedApps.replace(/\s+$/, "");
+    const line = `${name} | ${labelFromProcess(name)}`;
+    update("trackedApps", current ? `${current}\n${line}` : line);
   }
 
   const accent = safeAccent(values.accentColor);
@@ -479,6 +494,52 @@ export function ProfileEditor({
                 live; otherwise the In rotation line above is used. Find the
                 .exe name in Task Manager → Details.
               </p>
+            </Field>
+          </div>
+
+          <div className="mt-4">
+            <Field
+              label="Open apps (public tasklist)"
+              htmlFor="trackedApps"
+              error={errors.trackedApps}
+              meta={`${values.trackedApps.length}/2000`}
+            >
+              <Textarea
+                id="trackedApps"
+                name="trackedApps"
+                value={values.trackedApps}
+                onChange={(event) => update("trackedApps", event.target.value)}
+                maxLength={2000}
+                rows={5}
+                spellCheck={false}
+                className="font-mono text-[12px]"
+                placeholder={"discord.exe | Discord\nspotify.exe | Spotify\nchrome.exe | Chrome\ncode.exe | VS Code"}
+              />
+              <p className="text-[11px] leading-relaxed text-white/35">
+                One app per line: <code>process.exe | Label</code>. The hero shows
+                which of these are running, with their icon and how long they
+                have been open. Nothing else on this PC is ever shown: no window
+                titles, no other apps. Leave it empty to hide the panel.
+              </p>
+              {suggestedApps.length > 0 ? (
+                <div className="mt-1">
+                  <p className="text-[11px] text-white/45">
+                    Open on this PC now (click to approve):
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {suggestedApps.map((name) => (
+                      <button
+                        key={name}
+                        type="button"
+                        onClick={() => addTrackedApp(name)}
+                        className="rounded-md border border-white/10 bg-white/[0.03] px-2 py-0.5 font-mono text-[11px] text-white/60 transition hover:border-violet-400/50 hover:text-white"
+                      >
+                        + {name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
             </Field>
           </div>
         </Section>

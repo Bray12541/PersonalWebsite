@@ -60,17 +60,20 @@ function savedTrack({
 }
 
 export async function NowPlaying({ spotifyConnected, ...props }: NowPlayingProps) {
-  const saved = savedTrack(props);
-
   if (spotifyConnected && spotifyConfig().configured) {
+    // With Spotify connected the saved track is the last song Spotify
+    // reported (lib/spotify.ts keeps it current); never the favourites list.
+    const saved = savedTrack({ ...props, fallback: null });
     const initial = await getNowPlaying();
     return (
       <SpotifyNowPlaying
         initial={{ ...initial, serverNow: Date.now() }}
         saved={saved}
+        favorite={savedTrack({ ...props, title: null })}
       />
     );
   }
 
+  const saved = savedTrack(props);
   return <NowPlayingView track={saved} label="on_repeat" active={Boolean(saved)} />;
 }

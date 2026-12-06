@@ -2,6 +2,7 @@ import { ArrowUpRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { BackgroundTrackForm } from "@/components/admin/BackgroundTrackForm";
 import { MissingProfile } from "@/components/admin/MissingProfile";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { ProfileEditor } from "@/components/admin/ProfileEditor";
@@ -10,6 +11,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
 import { requireOwner } from "@/lib/auth/session";
 import { configuredRedirectUri, discordConfig } from "@/lib/discord";
+import { windowedProcessNames } from "@/lib/processes";
 import { getOwnerProfile } from "@/lib/profile";
 import { spotifyConfig, spotifyConfiguredRedirectUri } from "@/lib/spotify";
 
@@ -124,6 +126,7 @@ export default async function AdminProfilePage({
     musicFavorites: profile.musicFavorites ?? "",
     gamingFavorites: profile.gamingFavorites ?? "",
     gameProcesses: profile.gameProcesses ?? "",
+    trackedApps: profile.trackedApps ?? "",
     accentColor: profile.accentColor,
     backgroundStyle: profile.backgroundStyle,
     glow: profile.glow,
@@ -167,7 +170,15 @@ export default async function AdminProfilePage({
             : null
         }
         spotifyRedirect={spotifyConfiguredRedirectUri()}
+        runningApps={await windowedProcessNames()}
       />
+
+      <div className="mt-5">
+        <BackgroundTrackForm
+          trackUrl={profile.backgroundTrackUrl}
+          title={profile.backgroundTrackTitle ?? ""}
+        />
+      </div>
     </>
   );
 }

@@ -50,7 +50,20 @@ model Profile {
   // Live game detection on the host PC: one "process.exe | Title | cover" per
   // line. Read by lib/game-activity.ts; never sent to the public page as-is.
   gameProcesses        String?
-  accentColor          String           @default("#8b5cf6")
+  // Approved apps for the public "$ tasklist" panel: "process.exe | Label"
+  // per line. Read by lib/app-activity.ts; nothing off this list is shown.
+  trackedApps          String?
+  // Looping background music for the public page: an /uploads/ MP3 and the
+  // label shown on the player. Plays only after a visitor's first interaction.
+  backgroundTrackUrl   String?
+  backgroundTrackTitle String?
+  // scrypt hash of the Sis Movies password (set in Admin → Movies). Without it
+  // the Sis Movies tab stays locked for everyone.
+  sisPasswordHash      String?
+  // Look and layout of the public page (lib/site-design.ts), edited in the
+  // Personal Control app's Customize tab.
+  design               Json?
+  accentColor         String           @default("#8b5cf6")
   backgroundStyle      String           @default("aurora")
   glow                 Boolean          @default(true)
   // Legacy toggle; views are still counted and shown in the admin overview.
@@ -63,6 +76,9 @@ model Profile {
   galleryPhotos        GalleryPhoto[]
   guestbookEntries     GuestbookEntry[]
   gameSessions         GameSession[]
+  videos               Video[]
+  movieSuggestions     MovieSuggestion[]
+  posts                Post[]
 
   @@map("profiles")
 }
@@ -101,13 +117,20 @@ model GalleryPhoto {
 }
 
 model GuestbookEntry {
-  id        String   @id @default(cuid())
-  profileId String
-  name      String
-  message   String
-  approved  Boolean  @default(false)
-  createdAt DateTime @default(now())
-  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  id                  String   @id @default(cuid())
+  profileId           String
+  name                String
+  message             String
+  approved            Boolean  @default(false)
+  // SHA-256 of the one-off token in the Discord alert's hide/delete links.
+  // The raw token only exists in that Discord message.
+  moderationTokenHash String?
+  // Why the automatic filter held this message for review (null when it was
+  // published straight away or approved by the owner).
+  heldReason          String?
+  likes              Int      @default(0)
+  createdAt           DateTime @default(now())
+  profile             Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
   @@index([profileId, approved, createdAt])
   @@map("guestbook_entries")
@@ -145,4 +168,93 @@ model GameSession {
   @@unique([profileId, gameKey, startedAt])
   @@index([profileId, endedAt])
   @@map("game_sessions")
+}
+
+/// A video in the public "Movies & more" tab. Files live in VIDEO_DIR and are
+/// managed only by lib/videos.ts.
+model Video {
+  id           String   @id @default(cuid())
+  profileId    String
+  title        String
+  description  String?
+  originalName String
+  /// Bytes of the original upload.
+  sizeBytes    BigInt   @default(0)
+  /// uploading | processing | ready | failed
+  status       String   @default("uploading")
+  /// 0-100 while processing.
+  progress     Int      @default(0)
+  error        String?
+  /// Playable file name in VIDEO_DIR once ready (random, e.g. "<hex>.mp4").
+  fileName     String?
+  posterName   String?
+  durationSec  Int?
+  visible      Boolean  @default(true)
+  // Only in the password-locked Sis Movies tab, never in the public list.
+  sisOnly      Boolean  @default(false)
+  views        Int      @default(0)
+  likes        Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  profile      Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, status, createdAt])
+  @@map("videos")
+}
+
+// One like per visitor per item (video or guestbook entry). The visitor is a
+// salted hash of their IP; the raw address is never stored.
+model Like {
+  id         String   @id @default(cuid())
+  targetType String // video | guestbook
+  targetId   String
+  visitor    String
+  createdAt  DateTime @default(now())
+
+  @@unique([targetType, targetId, visitor])
+  @@map("likes")
+}
+
+// Unique visitors per day, for the "visitors this week" counter. The visitor
+// is a hash of their IP salted with the day, so it cannot be followed across days.
+model Visit {
+  day     String // YYYY-MM-DD (UTC)
+  visitor String
+  // Two-letter country from Cloudflare's cf-ipcountry header, for the
+  // country breakdown in Personal Control. Nothing finer is stored.
+  country String?
+  createdAt DateTime @default(now())
+
+  @@id([day, visitor])
+  @@map("visits")
+}
+
+// What visitors would like added to Movies & more. Published immediately;
+// the owner marks them added or declined, or deletes them.
+model MovieSuggestion {
+  id        String   @id @default(cuid())
+  profileId String
+  title     String
+  note      String?
+  name      String?
+  status    String   @default("open") // open | added | declined
+  likes     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, status, likes])
+  @@map("movie_suggestions")
+}
+
+// Short status posts for the "tail -f ~/log" panel and /feed.xml.
+model Post {
+  id        String   @id @default(cuid())
+  profileId String
+  body      String
+  createdAt DateTime @default(now())
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, createdAt])
+  @@map("posts")
 }

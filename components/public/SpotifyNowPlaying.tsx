@@ -13,11 +13,13 @@ export type LiveNowPlaying = NowPlayingState & { serverNow: number };
 type SpotifyNowPlayingProps = {
   initial: LiveNowPlaying;
   saved: ListeningTrack | null;
+  /** First of the owner's favourites, for when Spotify has never answered. */
+  favorite: ListeningTrack | null;
 };
 
 // Track changes show up within a few seconds. The server shares one Spotify
 // answer between all visitors (see NOW_PLAYING_TTL_MS), so this stays cheap.
-const POLL_INTERVAL_MS = 4_000;
+const POLL_INTERVAL_MS = 10_000;
 
 function formatTime(ms: number) {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -43,7 +45,7 @@ function progressAtReceipt(state: LiveNowPlaying) {
   return Math.min(state.track.durationMs, state.progressMs + Math.max(0, age));
 }
 
-export function SpotifyNowPlaying({ initial, saved }: SpotifyNowPlayingProps) {
+export function SpotifyNowPlaying({ initial, saved, favorite }: SpotifyNowPlayingProps) {
   const [state, setState] = useState(initial);
   // Client time when `state` arrived; null until mounted so the first render
   // matches the server exactly.
@@ -161,6 +163,18 @@ export function SpotifyNowPlaying({ initial, saved }: SpotifyNowPlayingProps) {
     );
   }
 
+  if (state.status === "desktop") {
+    // From the Spotify app on the owner's PC: no artwork or timeline.
+    return (
+      <NowPlayingView
+        track={state.track}
+        label="live_on_spotify"
+        active
+        linkLabel="find_on_spotify"
+      />
+    );
+  }
+
   if (state.status === "recent") {
     return (
       <NowPlayingView
@@ -172,7 +186,18 @@ export function SpotifyNowPlaying({ initial, saved }: SpotifyNowPlayingProps) {
     );
   }
 
+  // Spotify had nothing new to say (idle or rate limited): show the last song
+  // it reported, which the server saved, or else a favourite.
+  if (!saved && favorite) {
+    return <NowPlayingView track={favorite} label="on_repeat" active={false} />;
+  }
+
   return (
-    <NowPlayingView track={saved} label="on_repeat" active={Boolean(saved)} />
+    <NowPlayingView
+      track={saved}
+      label="last_played"
+      active={false}
+      linkLabel={saved?.url ? "open_in_spotify" : undefined}
+    />
   );
 }

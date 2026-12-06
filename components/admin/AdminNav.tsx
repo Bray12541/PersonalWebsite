@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  NotebookPen,
+  Film,
   Images,
   LayoutDashboard,
   Link2,
@@ -18,6 +20,8 @@ const ITEMS = [
   { href: "/admin/profile", label: "Profile", icon: UserRound },
   { href: "/admin/links", label: "Links", icon: Link2 },
   { href: "/admin/gallery", label: "Gallery", icon: Images },
+  { href: "/admin/movies", label: "Movies", icon: Film },
+  { href: "/admin/posts", label: "Log", icon: NotebookPen },
   { href: "/admin/guestbook", label: "Guestbook", icon: MessagesSquare },
   { href: "/admin/account", label: "Account", icon: ShieldCheck },
 ];

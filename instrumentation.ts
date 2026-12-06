@@ -12,5 +12,9 @@ export async function register() {
 
     const { startGameSampler } = await import("@/lib/game-activity");
     startGameSampler();
+
+    // Finish any video conversion a restart interrupted.
+    const { resumeVideoProcessing } = await import("@/lib/videos");
+    void resumeVideoProcessing().catch(() => {});
   }
 }

@@ -2,6 +2,8 @@
 
 import { ArrowUpRight, Camera, Images, Maximize2, X } from "lucide-react";
 
+import { uploadSrc } from "@/lib/image-source";
+
 type GalleryPhoto = {
   id: string;
   imageUrl: string;
@@ -93,7 +95,7 @@ export function PhotoGallery({ photos }: PhotoGalleryProps) {
               }
             >
               <img
-                src={photo.imageUrl}
+                src={uploadSrc(photo.imageUrl)}
                 alt={photo.alt?.trim() || photo.caption?.trim() || "Photo"}
                 loading={index < 2 ? "eager" : "lazy"}
                 decoding="async"
@@ -185,7 +187,7 @@ export function PhotoViewers({ photos }: ViewerProps) {
 
                 <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black/50 p-3 sm:p-4">
                   <img
-                    src={photo.imageUrl}
+                    src={uploadSrc(photo.imageUrl)}
                     alt={photo.alt?.trim() || title}
                     className="max-h-[68dvh] w-auto max-w-full rounded-[2px] object-contain"
                   />
@@ -267,7 +269,7 @@ export function PhotoViewers({ photos }: ViewerProps) {
                   aria-label={`Open photo ${index + 1} fullscreen`}
                 >
                   <img
-                    src={photo.imageUrl}
+                    src={uploadSrc(photo.imageUrl)}
                     alt={photo.alt?.trim() || photo.caption?.trim() || "Photo"}
                     loading="lazy"
                     decoding="async"

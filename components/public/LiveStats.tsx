@@ -1,9 +1,10 @@
 "use client";
 
 import { Cpu, MemoryStick, Monitor } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { SystemUsage } from "@/lib/system-types";
+import { prefersReducedMotion, useBootDone } from "@/lib/use-boot-done";
 import { cn, formatBytes } from "@/lib/utils";
 
 type Connection = "connecting" | "live" | "reconnecting" | "offline";
@@ -13,6 +14,73 @@ type LiveStatsProps = {
 };
 
 const POLL_INTERVAL_MS = 3_000;
+/** 20 samples at 3 s each: the graphs show the last minute. */
+const HISTORY_LENGTH = 20;
+
+type History = { cpu: number[]; gpu: number[]; memory: number[] };
+
+function pushSample(list: number[], value: number | null) {
+  if (value === null) return list;
+  const next = [...list, Math.max(0, Math.min(100, value))];
+  return next.length > HISTORY_LENGTH ? next.slice(-HISTORY_LENGTH) : next;
+}
+
+/**
+ * Last-minute line graph under a metric. Points sit in fixed slots from the
+ * right, so new samples push the line left like Task Manager.
+ */
+function Sparkline({ values, color }: { values: number[]; color: string }) {
+  const width = 100;
+  const height = 26;
+  const slot = width / (HISTORY_LENGTH - 1);
+  const offset = HISTORY_LENGTH - values.length;
+  const points = values.map((value, index) => {
+    const x = (offset + index) * slot;
+    const y = height - 1 - (value / 100) * (height - 2);
+    return `${x.toFixed(2)},${y.toFixed(2)}`;
+  });
+
+  return (
+    <svg
+      className="metric-graph mt-2.5 block h-[26px] w-full"
+      viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      {[0.25, 0.5, 0.75].map((line) => (
+        <line
+          key={line}
+          x1={0}
+          x2={width}
+          y1={height * line}
+          y2={height * line}
+          stroke="var(--term-line)"
+          strokeWidth={1}
+          vectorEffect="non-scaling-stroke"
+          strokeDasharray="1 3"
+        />
+      ))}
+      {points.length > 1 ? (
+        <>
+          <polygon
+            points={`${points[0]?.split(",")[0]},${height} ${points.join(" ")} ${width},${height}`}
+            fill={color}
+            opacity={0.14}
+          />
+          <polyline
+            points={points.join(" ")}
+            fill="none"
+            stroke={color}
+            strokeWidth={1.4}
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+            style={{ filter: `drop-shadow(0 0 3px ${color})` }}
+          />
+        </>
+      ) : null}
+    </svg>
+  );
+}
 
 function gpuDetail(usage: SystemUsage | null) {
   if (!usage) return null;
@@ -29,6 +97,46 @@ function gpuDetail(usage: SystemUsage | null) {
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
+const TWEEN_MS = 900;
+
+/**
+ * Counts the shown number toward `target`. The first sweep starts from zero
+ * once the boot screen has lifted, staggered by `delay`.
+ */
+function useCountUp(target: number | null, delay: number) {
+  const booted = useBootDone();
+  const [shown, setShown] = useState(0);
+  const fromRef = useRef(0);
+  const sweptRef = useRef(false);
+
+  useEffect(() => {
+    if (target === null || !booted) return;
+    const goal = Math.max(0, Math.min(100, target));
+    if (prefersReducedMotion()) {
+      fromRef.current = goal;
+      setShown(goal);
+      return;
+    }
+    const from = fromRef.current;
+    const wait = sweptRef.current ? 0 : delay;
+    sweptRef.current = true;
+    let frame = 0;
+    const begin = performance.now() + wait;
+    const step = (now: number) => {
+      const progress = Math.max(0, Math.min(1, (now - begin) / TWEEN_MS));
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const value = from + (goal - from) * eased;
+      fromRef.current = value;
+      setShown(value);
+      if (progress < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [target, booted, delay]);
+
+  return shown;
+}
+
 function Metric({
   label,
   icon: Icon,
@@ -36,6 +144,8 @@ function Metric({
   detail,
   color,
   unavailable,
+  delay,
+  history,
 }: {
   label: string;
   icon: typeof Cpu;
@@ -43,8 +153,11 @@ function Metric({
   detail: string;
   color: string;
   unavailable: boolean;
+  delay: number;
+  history: number[];
 }) {
-  const percent = value === null ? 0 : Math.max(0, Math.min(100, value));
+  const shown = useCountUp(value, delay);
+  const percent = value === null ? 0 : shown;
 
   return (
     <div className="min-w-0">
@@ -55,7 +168,7 @@ function Metric({
         </span>
       </div>
       <p className="mt-2 font-mono text-[23px] font-semibold leading-none tabular-nums tracking-tight text-[color:var(--term-bright)]">
-        {value === null ? "--" : value}
+        {value === null ? "--" : Math.round(shown)}
         <span className="ml-0.5 text-[10px] font-normal text-[color:var(--term-muted)]">
           %
         </span>
@@ -70,7 +183,7 @@ function Metric({
         aria-valuetext={unavailable ? "Unavailable" : undefined}
       >
         <div
-          className="h-full rounded-[1px] transition-[width] duration-700 ease-out"
+          className="h-full rounded-[1px]"
           style={{
             width: `${percent}%`,
             backgroundColor: color,
@@ -78,6 +191,7 @@ function Metric({
           }}
         />
       </div>
+      <Sparkline values={history} color={color} />
       <p
         className="mt-2 truncate font-mono text-[9px] uppercase tracking-[0.08em] text-[color:var(--term-muted)]"
         title={detail}
@@ -91,6 +205,7 @@ function Metric({
 export function LiveStats({ fallbackLoads }: LiveStatsProps) {
   const [usage, setUsage] = useState<SystemUsage | null>(null);
   const [connection, setConnection] = useState<Connection>("connecting");
+  const [history, setHistory] = useState<History>({ cpu: [], gpu: [], memory: [] });
 
   useEffect(() => {
     let cancelled = false;
@@ -116,6 +231,11 @@ export function LiveStats({ fallbackLoads }: LiveStatsProps) {
         if (cancelled) return;
 
         setUsage(next);
+        setHistory((previous) => ({
+          cpu: pushSample(previous.cpu, next.cpu),
+          gpu: pushSample(previous.gpu, next.gpu),
+          memory: pushSample(previous.memory, next.memory),
+        }));
         setConnection("live");
         failures = 0;
       } catch {
@@ -234,6 +354,8 @@ export function LiveStats({ fallbackLoads }: LiveStatsProps) {
           }
           color="var(--accent)"
           unavailable={cpu === null}
+          delay={0}
+          history={history.cpu}
         />
         <Metric
           label="GPU"
@@ -249,6 +371,8 @@ export function LiveStats({ fallbackLoads }: LiveStatsProps) {
           }
           color="color-mix(in srgb, var(--accent) 58%, #e6fff0)"
           unavailable={gpu === null}
+          delay={150}
+          history={history.gpu}
         />
         <Metric
           label="RAM"
@@ -264,6 +388,8 @@ export function LiveStats({ fallbackLoads }: LiveStatsProps) {
           }
           color="color-mix(in srgb, var(--accent) 76%, #8fa89a)"
           unavailable={memory === null}
+          delay={300}
+          history={history.memory}
         />
       </div>
     </div>

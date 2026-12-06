@@ -31,6 +31,7 @@ function safeCover(url: string | null) {
 export async function RecentGames() {
   const games = await getRecentGames(6);
   const now = Date.now();
+  const weekMs = games.reduce((total, game) => total + game.weekPlayMs, 0);
 
   return (
     <section
@@ -48,12 +49,16 @@ export async function RecentGames() {
             </span>
             recently_played
           </h2>
-          <p className="term-label mt-1">{"// last_30_days"}</p>
+          <p className="term-label mt-1">
+            {weekMs >= 60_000
+              ? `// ${playTime(weekMs)}_this_week`
+              : "// last_30_days"}
+          </p>
         </div>
       </div>
 
       {games.length > 0 ? (
-        <ul className="mt-4 space-y-2.5">
+        <ul className="recent-games-list mt-4 grid gap-x-6 gap-y-2.5">
           {games.map((game) => {
             const cover = safeCover(game.coverUrl);
             return (

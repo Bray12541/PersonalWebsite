@@ -19,6 +19,10 @@ const nextConfig: NextConfig = {
     // for a large PNG or a browser that cannot resize.
     serverActions: { bodySizeLimit: "10mb" },
   },
+  async redirects() {
+    // Crawlers and some apps ask for /favicon.ico directly; the icon is SVG.
+    return [{ source: "/favicon.ico", destination: "/icon.svg", permanent: true }];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

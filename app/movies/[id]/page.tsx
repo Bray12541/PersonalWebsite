@@ -1,0 +1,90 @@
+import type { Metadata } from "next";
+import { Download } from "lucide-react";
+import { notFound, redirect } from "next/navigation";
+
+import { LikeButton } from "@/components/public/LikeButton";
+import { MaintenancePage, maintenanceOn } from "@/components/public/MaintenancePage";
+import { MoviesShell } from "@/components/public/MoviesShell";
+import { VideoPlayer } from "@/components/public/VideoPlayer";
+import { getPublicVideo } from "@/lib/profile";
+import { sisUnlocked } from "@/lib/sis-movies";
+import { formatDuration, recordVideoView } from "@/lib/videos";
+
+export const dynamic = "force-dynamic";
+
+type Params = { params: Promise<{ id: string }> };
+
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const { id } = await params;
+  const video = await getPublicVideo(id);
+  // Don't reveal a locked video's title in the tab or link previews.
+  const hidden = video?.sisOnly && !(await sisUnlocked());
+  return { title: video && !hidden ? video.title : "Movies & more" };
+}
+
+export default async function WatchPage({ params }: Params) {
+  if (maintenanceOn()) return <MaintenancePage />;
+
+  const { id } = await params;
+  const video = await getPublicVideo(id);
+  if (!video) notFound();
+  if (video.sisOnly && !(await sisUnlocked())) redirect("/movies?tab=sis");
+
+  await recordVideoView(video.id);
+  const duration = formatDuration(video.durationSec);
+  const type = video.fileName?.endsWith(".webm") ? "video/webm" : "video/mp4";
+
+  return (
+    <MoviesShell
+      prompt={`personal@localhost:~$ ./play "${video.title}"`}
+      backHref={video.sisOnly ? "/movies?tab=sis" : "/movies"}
+      backLabel="cd ./movies"
+    >
+      <div className="dashboard-card overflow-hidden">
+        <VideoPlayer
+          id={video.id}
+          src={`/movies/${video.id}/stream`}
+          type={type}
+          poster={video.posterName ? `/movies/${video.id}/poster?v=2` : undefined}
+        />
+        <div className="p-5 sm:p-6">
+          <div className="flex items-start justify-between gap-4">
+            <h2 className="text-[20px] font-semibold leading-tight text-[color:var(--term-bright)]">
+              {video.title}
+            </h2>
+            <div className="flex shrink-0 items-center gap-2">
+              <LikeButton
+                targetType="video"
+                targetId={video.id}
+                initialCount={video.likes}
+                size="md"
+              />
+              <a href={`/movies/${video.id}/download`} className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/10 px-3 text-[11px] text-white/70 transition hover:bg-white/[0.06]" aria-label="Download video">
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                Download MP4
+              </a>
+            </div>
+          </div>
+          <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[color:var(--term-muted)]">
+            {[
+              duration,
+              `${video.views + 1} views`,
+              video.createdAt.toLocaleDateString("en-US", {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+              }),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          {video.description ? (
+            <p className="mt-4 whitespace-pre-line text-[13px] leading-relaxed text-[color:var(--term-body)]">
+              {video.description}
+            </p>
+          ) : null}
+        </div>
+      </div>
+    </MoviesShell>
+  );
+}

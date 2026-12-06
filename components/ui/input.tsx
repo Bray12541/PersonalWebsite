@@ -1,5 +1,5 @@
 import type {
-  InputHTMLAttributes,
+  ComponentProps,
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from "react";
@@ -15,7 +15,7 @@ export const textareaClass =
 export const selectClass =
   "h-11 w-full appearance-none rounded-xl border border-white/10 bg-black/30 px-3.5 pr-9 text-[15px] text-white/90 transition focus:border-white/25 focus:bg-black/40 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25";
 
-export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
+export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input className={cn(inputClass, className)} {...props} />;
 }
 

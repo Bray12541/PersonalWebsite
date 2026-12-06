@@ -1,6 +1,7 @@
-import { MessagesSquare } from "lucide-react";
+import { MessageSquarePlus, MessagesSquare } from "lucide-react";
 
 import { GuestbookForm } from "@/components/public/GuestbookForm";
+import { LikeButton } from "@/components/public/LikeButton";
 import { getGuestbookEntries } from "@/lib/profile";
 
 function timeAgo(ms: number) {
@@ -21,7 +22,9 @@ export async function Guestbook() {
   return (
     <section
       id="guestbook"
-      className="dashboard-card motion-lift scroll-reveal flex min-h-[420px] flex-col overflow-hidden p-5 sm:p-6"
+      className={`dashboard-card motion-lift scroll-reveal flex flex-col overflow-hidden p-5 sm:p-6 ${
+        entries.length > 0 ? "min-h-[420px]" : ""
+      }`}
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -52,14 +55,21 @@ export async function Guestbook() {
           <ul className="max-h-[360px] space-y-3">
             {entries.map((entry) => (
               <li key={entry.id} className="min-w-0">
-                <p className="flex items-baseline gap-2 font-mono text-[10px]">
-                  <span className="term-accent truncate font-semibold">
-                    {entry.name}
-                  </span>
-                  <span className="shrink-0 text-[color:var(--term-muted)]">
-                    {timeAgo(now - entry.createdAt.getTime())}
-                  </span>
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="flex min-w-0 items-baseline gap-2 font-mono text-[10px]">
+                    <span className="term-accent truncate font-semibold">
+                      {entry.name}
+                    </span>
+                    <span className="shrink-0 text-[color:var(--term-muted)]">
+                      {timeAgo(now - entry.createdAt.getTime())}
+                    </span>
+                  </p>
+                  <LikeButton
+                    targetType="guestbook"
+                    targetId={entry.id}
+                    initialCount={entry.likes}
+                  />
+                </div>
                 <p className="mt-0.5 whitespace-pre-line text-[12px] leading-relaxed text-[color:var(--term-body)] [overflow-wrap:anywhere]">
                   {entry.message}
                 </p>
@@ -67,9 +77,20 @@ export async function Guestbook() {
             ))}
           </ul>
         ) : (
-          <p className="py-6 text-center font-mono text-[10px] text-[color:var(--term-muted)]">
-            no_entries_yet — be the first
-          </p>
+          <div className="flex h-full flex-col items-center justify-center py-6 text-center">
+            <MessageSquarePlus
+              className="h-5 w-5 text-[var(--accent)]/30"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
+            <p className="mt-2 font-mono text-[11px] text-[color:var(--term-body)]">
+              no_entries_yet
+            </p>
+            <p className="mt-1 max-w-[34ch] text-[11px] leading-relaxed text-[color:var(--term-muted)]">
+              Be the first to sign. Say hi, drop a song rec, or leave a note for
+              the next visitor.
+            </p>
+          </div>
         )}
       </div>
     </section>

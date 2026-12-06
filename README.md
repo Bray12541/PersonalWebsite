@@ -300,7 +300,10 @@ Funnel (free) publishes at a `*.ts.net` hostname rather than your domain.
 | `DISCORD_CLIENT_SECRET` | no | Discord OAuth app secret for "Connect Discord"      |
 | `SPOTIFY_CLIENT_ID`     | no | Spotify app id for "Connect Spotify"                |
 | `SPOTIFY_CLIENT_SECRET` | no | Spotify app secret for "Connect Spotify"            |
+| `GUESTBOOK_WEBHOOK_URL` | no | Discord webhook for new guestbook message alerts    |
 | `UPLOAD_DIR`            | no | Folder for uploaded gallery photos (`./uploads`)    |
+| `VIDEO_DIR`             | no | Folder for Movies & more videos (`./uploads/videos`) |
+| `VISITOR_SALT`          | no | Secret for hashing visitor IPs (likes, weekly visitors); derived from other secrets if unset |
 
 ## Discord avatar and banner
 
@@ -344,6 +347,15 @@ Spotify is disconnected or unreachable it shows the saved track from the form.
 **Disconnect** clears the token. Spotify apps in development mode only work for
 accounts added under **User Management**, so add your own account there.
 
+## Guestbook alerts in Discord
+
+In Discord, open the channel's **Edit Channel → Integrations → Webhooks**, create a
+webhook, copy its URL into `GUESTBOOK_WEBHOOK_URL` and restart the site. Every new
+guestbook message is posted there with a **Hide or delete this message** link. The
+link opens a confirm page on your site (Discord's link previews can't trigger
+anything) and only works for that one message; its token is stored hashed. Anyone
+you share the Discord channel with can use those links, so keep it private.
+
 ## Gallery uploads
 
 **Admin → Gallery → Choose photos** opens the camera roll on a phone (or the file
@@ -354,6 +366,68 @@ file's bytes (JPEG, PNG, WebP or GIF only, 8 MB max), stores it under a random n
 `UPLOAD_DIR` (default `./uploads`, git-ignored) and serves it from `/uploads/<name>`.
 Deleting a photo removes its file. Back up `UPLOAD_DIR` together with the database.
 Pasting a link still works through **Use a link**.
+
+## Personal Control (Windows app)
+
+`deploy\control\PersonalControl.exe` runs and watches the site from the tray.
+Build it (no SDK needed) with `powershell -File deploy\control\build.ps1 -Shortcuts`,
+which also adds Desktop and Start menu shortcuts. The exe and its icon are
+git-ignored. Closing the window keeps it in the tray; exiting leaves the site
+running. Ctrl+Alt+P shows or hides it.
+
+- **Status:** website, database, tunnel and public URL; start, stop, restart,
+  rebuild (applies migrations first) and update from git (fast-forward only);
+  restart the tunnel (asks for admin) and check DNS (including a leftover
+  hosts-file pin); 24-hour uptime bars, restarts, crashes with their last error
+  line, and free disk space.
+- **Visitors:** visitors today / this week / last 15 minutes, views, likes,
+  guestbook counts, visitors by country (Cloudflare's `cf-ipcountry`, stored as
+  a two-letter code on `Visit`) and today's recap.
+- **Guestbook:** held messages with approve and delete.
+- **Live:** what visitors see now; pause game detection, pause live Spotify, a
+  custom status for a set time, maintenance mode with a message (public pages
+  only), and adding a running app to the game list.
+- **Movies:** the conversion queue with pause and cancel.
+- **Backups:** one zip with every table (not login sessions) plus uploaded
+  photos and music (not videos); nightly at 3 AM keeping the last 7; restore
+  saves the current data first and signs you out.
+- **Logs:** next.err.log and friends, errors-only filter, "Copy for Claude".
+- **Settings:** notifications for new guestbook messages, traffic spikes and
+  a daily recap; health alerts after 2 minutes down (optionally to a Discord
+  webhook); watchdog and startup options.
+
+The app reads site data from `/api/control`, which answers only requests made
+on this PC straight to 127.0.0.1 (never through the tunnel) carrying the key in
+`.data\control-token`. Its switches live in `.data\control-settings.json`.
+App history and settings are in `%LOCALAPPDATA%\Personal` (`control.ini`,
+`uptime.csv`, `events.csv`, `backups\`).
+
+## Movies & more
+
+**Admin → Movies** uploads video files of any kind (MP4, MKV, MOV, AVI, WebM…, up to
+60 GB each). The browser sends each file in 16 MB pieces, so it fits under Cloudflare's
+100 MB request limit and can retry a failed piece; keep the page open until the
+upload finishes. The server then uses ffmpeg (must be on `PATH`) to make it playable in
+any browser: compatible files are kept or remuxed, everything else is transcoded to
+H.264/AAC MP4 (NVENC when an NVIDIA GPU is present). Conversion runs one video at a
+time in the background and shows its progress in the admin. Ready, visible videos
+appear at `/movies` with a poster frame and stream with seeking. Files live in
+`VIDEO_DIR` (default `./uploads/videos`); back it up with the database. Only upload
+videos you have the right to share publicly.
+
+### Sis Movies
+
+A password-locked tab between **watch** and **suggestions**. Set the password in
+**Admin → Movies** (stored as an scrypt hash; changing it locks everyone out
+again) and switch on **Sis Movies only** on a video to move it there. Visitors
+who enter the password stay unlocked on that device for 30 days; locked videos
+can't be listed, opened, streamed or liked without it.
+
+## Log (status posts)
+
+**Admin → Log** posts short updates. The newest five show in the `tail -f ~/log`
+panel below the dashboard (with the photo wall), and all of them are in the RSS
+feed at `/feed.xml`.
 
 ## Scripts
 

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { requireOwner } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { deleteImageUpload, saveImageUpload } from "@/lib/uploads";
+import { deleteUpload, saveImageUpload } from "@/lib/uploads";
 import {
   fieldErrors,
   galleryPhotoSchema,
@@ -96,7 +96,7 @@ export async function uploadGalleryPhotoAction(
       },
     });
   } catch (error) {
-    await deleteImageUpload(saved.url);
+    await deleteUpload(saved.url);
     throw error;
   }
 
@@ -171,7 +171,7 @@ export async function updateGalleryPhotoAction(
   }
 
   if (existing && existing.imageUrl !== parsed.data.imageUrl) {
-    await deleteImageUpload(existing.imageUrl);
+    await deleteUpload(existing.imageUrl);
   }
 
   revalidateGallery();
@@ -245,7 +245,7 @@ export async function deleteGalleryPhotoAction(formData: FormData) {
   });
 
   if (result.count > 0) {
-    if (photo) await deleteImageUpload(photo.imageUrl);
+    if (photo) await deleteUpload(photo.imageUrl);
 
     const remaining = await db.galleryPhoto.findMany({
       where: { profile: { ownerId: owner.id } },

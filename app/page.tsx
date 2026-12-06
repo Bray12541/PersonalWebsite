@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { MaintenancePage, maintenanceOn } from "@/components/public/MaintenancePage";
 import { ProfileCard } from "@/components/public/ProfileCard";
 import { TerminalPage } from "@/components/public/TerminalPage";
 import { appOrigin } from "@/lib/discord";
@@ -7,44 +8,37 @@ import { getPublicProfile } from "@/lib/profile";
 
 export const dynamic = "force-dynamic";
 
-function absoluteImage(url: string | null, origin: string | null) {
-  if (!url) return null;
-  if (/^https?:\/\//i.test(url)) return url;
-  if (origin && url.startsWith("/")) return `${origin}${url}`;
-  return null;
-}
-
 export async function generateMetadata(): Promise<Metadata> {
   const profile = await getPublicProfile();
   if (!profile) return { title: "Personal" };
 
   const origin = appOrigin();
-  const image = absoluteImage(profile.bannerUrl ?? profile.avatarUrl, origin);
   const description =
     profile.headline?.trim() ||
-    profile.bio?.trim().slice(0, 160) ||
-    "A personal corner of the internet: music, games, photos and notes.";
+    `What ${profile.displayName} is listening to and playing right now, plus a guestbook and movies.`;
 
+  // The preview image is app/opengraph-image.tsx, rendered live per request.
   return {
     title: profile.displayName,
     description,
     ...(origin ? { metadataBase: new URL(origin) } : {}),
+    alternates: { types: { "application/rss+xml": "/feed.xml" } },
     openGraph: {
       title: profile.displayName,
       description,
       type: "profile",
-      ...(image ? { images: [{ url: image }] } : {}),
     },
     twitter: {
-      card: image ? "summary_large_image" : "summary",
+      card: "summary_large_image",
       title: profile.displayName,
       description,
-      ...(image ? { images: [image] } : {}),
     },
   };
 }
 
 export default async function ProfilePage() {
+  if (maintenanceOn()) return <MaintenancePage />;
+
   const profile = await getPublicProfile();
 
   if (!profile) {

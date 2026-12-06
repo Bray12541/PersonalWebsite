@@ -17,6 +17,8 @@ import { PageHeader } from "@/components/admin/PageHeader";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireOwner } from "@/lib/auth/session";
 import { formatDate } from "@/lib/format";
+import { aiModerationConfigured } from "@/lib/guestbook-ai";
+import { guestbookWebhookConfigured } from "@/lib/guestbook-moderation";
 import { getOwnerProfile } from "@/lib/profile";
 import { cn } from "@/lib/utils";
 
@@ -51,8 +53,38 @@ export default async function AdminGuestbookPage() {
       <PageHeader
         eyebrow="Content"
         title="Guestbook"
-        description={`${pending} pending · ${entries.length - pending} published. New messages are published automatically; hide or delete anything you don't want shown.`}
+        description={`${pending} pending · ${entries.length - pending} published. Clean messages are published automatically; anything the filter flags waits here for your approval.`}
       />
+
+      <p className="mb-2 flex items-center gap-2 text-[12px] text-white/45">
+        <span
+          aria-hidden="true"
+          className={cn(
+            "h-1.5 w-1.5 rounded-full",
+            aiModerationConfigured()
+              ? "bg-emerald-400 shadow-[0_0_8px_rgb(52_211_153)]"
+              : "bg-white/20",
+          )}
+        />
+        {aiModerationConfigured()
+          ? "AI check is on: every message is also reviewed by Claude before it is published."
+          : "AI check is off (built-in filter only). Set ANTHROPIC_API_KEY in .env and restart the site to turn it on."}
+      </p>
+
+      <p className="mb-5 flex items-center gap-2 text-[12px] text-white/45">
+        <span
+          aria-hidden="true"
+          className={cn(
+            "h-1.5 w-1.5 rounded-full",
+            guestbookWebhookConfigured()
+              ? "bg-emerald-400 shadow-[0_0_8px_rgb(52_211_153)]"
+              : "bg-white/20",
+          )}
+        />
+        {guestbookWebhookConfigured()
+          ? "Discord alerts are on: each new message is posted to your webhook with a hide/delete link."
+          : "Discord alerts are off. Set GUESTBOOK_WEBHOOK_URL in .env and restart the site to turn them on."}
+      </p>
 
       {entries.length > 0 ? (
         <div className="space-y-3">
@@ -104,6 +136,12 @@ export default async function AdminGuestbookPage() {
               <p className="mt-4 whitespace-pre-line break-words text-[13px] leading-relaxed text-white/60">
                 {entry.message}
               </p>
+
+              {!entry.approved && entry.heldReason ? (
+                <p className="mt-2 font-mono text-[10px] text-amber-200/70">
+                  Held for review: {entry.heldReason}
+                </p>
+              ) : null}
 
               <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-white/[0.06] pt-3">
                 {entry.approved ? (

@@ -15,3 +15,7 @@ bun.lockb
 .archive/
 coverage/
 uploads/
+
+# Personal Control build output
+deploy/control/PersonalControl.exe
+deploy/control/app.ico

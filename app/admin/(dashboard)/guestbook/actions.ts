@@ -18,7 +18,7 @@ export async function approveGuestbookEntryAction(formData: FormData) {
 
   const result = await db.guestbookEntry.updateMany({
     where: { id, profile: { ownerId: owner.id } },
-    data: { approved: true },
+    data: { approved: true, heldReason: null },
   });
 
   if (result.count > 0) revalidateGuestbook();

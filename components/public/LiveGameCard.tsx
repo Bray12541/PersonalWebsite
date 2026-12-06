@@ -68,12 +68,25 @@ function Cover({ title, src }: { title: string; src: string | null }) {
   );
 }
 
+export type LastGame = { title: string; coverUrl: string | null; endedAt: number } | null;
+
+function agoText(ms: number) {
+  const minutes = Math.max(0, Math.floor(ms / 60_000));
+  if (minutes < 2) return "just_now";
+  if (minutes < 60) return `${minutes}m_ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h_ago`;
+  return `${Math.floor(hours / 24)}d_ago`;
+}
+
 export function LiveGameCard({
   initial,
   saved,
+  last,
 }: {
   initial: LiveGameActivity;
   saved: SavedGame;
+  last: LastGame;
 }) {
   const [state, setState] = useState(initial);
   // Offset between this browser's clock and the server's, so durations are
@@ -170,9 +183,14 @@ export function LiveGameCard({
       </div>
     );
   } else {
+    // The session that just ended (this process saw it) or the last recorded one.
+    const previous: LastGame =
+      state.status === "recent" && (!last || state.endedAt >= last.endedAt)
+        ? { title: state.title, coverUrl: state.coverUrl, endedAt: state.endedAt }
+        : last;
     label = "// idle";
     body = (
-      <div className="flex flex-1 flex-col items-center justify-center px-4 py-5 text-center">
+      <div className="flex flex-1 flex-col items-center justify-center px-4 py-4 text-center">
         <HardDrive
           className="h-5 w-5 text-[var(--accent)]/25"
           strokeWidth={1.5}
@@ -181,6 +199,23 @@ export function LiveGameCard({
         <p className="mt-2 font-mono text-[10px] text-[color:var(--term-muted)]">
           nothing_playing
         </p>
+        {previous ? (
+          <p className="mt-3 flex max-w-full items-center gap-2 rounded-sm border border-[color:var(--term-line-soft)] px-2 py-1 font-mono text-[10px] text-[color:var(--term-body)]">
+            {previous.coverUrl ? (
+              <img
+                src={previous.coverUrl}
+                alt=""
+                className="h-4 w-4 shrink-0 rounded-sm object-contain"
+              />
+            ) : null}
+            <span className="truncate">
+              last: <span className="text-[color:var(--term-bright)]">{previous.title}</span>
+            </span>
+            <span className="shrink-0 text-[color:var(--term-muted)]">
+              · {agoText(serverNow - previous.endedAt)}
+            </span>
+          </p>
+        ) : null}
       </div>
     );
   }

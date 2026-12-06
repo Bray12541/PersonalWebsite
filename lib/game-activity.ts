@@ -1,17 +1,14 @@
 import "server-only";
 
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-
+import { readControlSettings } from "@/lib/control";
 import { db } from "@/lib/db";
 import { ensureGameCatalog, matchCatalogGame } from "@/lib/game-catalog";
 import { parseGameProcesses, type GameProcess } from "@/lib/game-processes";
+import { runningProcesses, type RunningProcess } from "@/lib/processes";
 
 // Detects which listed game is running on the PC that hosts this site. Only the
 // matched title and cover ever leave this module: the process list itself is
 // never exposed.
-
-const execFileAsync = promisify(execFile);
 
 /** How long one detection is shared between visitors. */
 const ACTIVITY_TTL_MS = 5_000;
@@ -119,48 +116,6 @@ async function recordSession(
   }
 }
 
-type RunningProcess = {
-  /** Lower-case executable name, e.g. "robloxplayerbeta.exe". */
-  name: string;
-  path: string | null;
-  startedAt: number | null;
-};
-
-/**
- * Running programs with their full path and start time, or null off Windows.
- * Only this module sees the list; it is never sent to visitors.
- */
-async function runningProcesses(): Promise<RunningProcess[] | null> {
-  if (process.platform !== "win32") return null;
-
-  const script =
-    "Get-Process | Where-Object { $_.Path } | ForEach-Object { " +
-    "$t = try { $_.StartTime.ToUniversalTime().ToString('o') } catch { '' }; " +
-    "\"$($_.Path)|$t\" }";
-
-  const { stdout } = await execFileAsync(
-    "powershell.exe",
-    ["-NoProfile", "-NonInteractive", "-Command", script],
-    { windowsHide: true, timeout: 8_000, maxBuffer: 8 * 1024 * 1024 },
-  );
-
-  const running: RunningProcess[] = [];
-  for (const line of stdout.split(/\r?\n/)) {
-    const separator = line.lastIndexOf("|");
-    if (separator <= 0) continue;
-    const filePath = line.slice(0, separator).trim();
-    const time = Date.parse(line.slice(separator + 1).trim());
-    const name = filePath.split(/[\\/]/).pop()?.toLowerCase();
-    if (!name) continue;
-    running.push({
-      name,
-      path: filePath,
-      startedAt: Number.isFinite(time) ? time : null,
-    });
-  }
-  return running;
-}
-
 /**
  * The game being played: a match from the owner's list wins (custom title and
  * cover); otherwise any game Discord's catalogue recognises. When several are
@@ -195,6 +150,57 @@ function findGame(
   return best;
 }
 
+/**
+ * Only processes with a visible window count as a game being played: games
+ * such as Roblox leave their process running in the background after the
+ * window is closed. If no process reports a window at all (the server can't
+ * see the desktop), every process is used instead.
+ */
+function withWindows(running: RunningProcess[]) {
+  const windowed = running.filter((proc) => proc.hasWindow);
+  return windowed.length > 0 ? windowed : running;
+}
+
+export type RunningGame = {
+  /** Lower-case executable name. */
+  process: string;
+  title: string;
+  startedAt: number | null;
+  path: string | null;
+};
+
+/**
+ * Every recognised game that is running right now (one row per game), for the
+ * hero's tasklist. Empty while games are paused from Personal Control.
+ */
+export async function runningGames(running: RunningProcess[]): Promise<RunningGame[]> {
+  if (readControlSettings().pauseGames) return [];
+  ensureGameCatalog();
+  const { games } = await listedGames();
+
+  const found = new Map<string, RunningGame>();
+  for (const proc of withWindows(running)) {
+    const own = games.find((entry) => entry.process === proc.name);
+    const game = own
+      ? { key: `list:${own.process}`, title: own.title }
+      : proc.path
+        ? matchCatalogGame(proc.path)
+        : null;
+    if (!game) continue;
+
+    const seen = found.get(game.key);
+    if (!seen || (proc.startedAt ?? Infinity) < (seen.startedAt ?? Infinity)) {
+      found.set(game.key, {
+        process: proc.name,
+        title: game.title,
+        startedAt: proc.startedAt,
+        path: proc.path ?? null,
+      });
+    }
+  }
+  return [...found.values()];
+}
+
 async function detect(): Promise<GameActivity> {
   const sampledAt = Date.now();
   ensureGameCatalog();
@@ -203,7 +209,7 @@ async function detect(): Promise<GameActivity> {
   const running = await runningProcesses();
   if (!running) return { status: "unavailable", sampledAt };
 
-  const found = findGame(running, games);
+  const found = findGame(withWindows(running), games);
 
   if (found) {
     if (!current || current.game.key !== found.game.key) {
@@ -248,6 +254,11 @@ async function detect(): Promise<GameActivity> {
 
 /** The live game on this PC, shared by every visitor for a few seconds. */
 export async function getGameActivity(): Promise<GameActivity> {
+  // Paused from Personal Control: show nothing live and record nothing.
+  if (readControlSettings().pauseGames) {
+    return { status: "idle", sampledAt: Date.now() };
+  }
+
   if (cached && Date.now() - cached.sampledAt < ACTIVITY_TTL_MS) {
     return cached;
   }

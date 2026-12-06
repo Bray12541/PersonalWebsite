@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { parseGameProcesses } from "@/lib/game-processes";
+import { parseTrackedApps } from "@/lib/tracked-apps";
 import { BACKGROUND_IDS } from "@/lib/theme";
 import { PLATFORM_IDS } from "@/lib/platforms";
 
@@ -72,6 +73,14 @@ export const profileSchema = z.object({
       }
     },
   ),
+  trackedApps: optionalText(2000, "Keep the app list under 2000 characters").superRefine(
+    (value, context) => {
+      const issue = parseTrackedApps(value).issues[0];
+      if (issue) {
+        context.addIssue({ code: z.ZodIssueCode.custom, message: issue.message });
+      }
+    },
+  ),
   accentColor: z
     .string()
     .trim()
@@ -79,6 +88,8 @@ export const profileSchema = z.object({
   backgroundStyle: z.enum(BACKGROUND_IDS as [string, ...string[]]),
   glow: z.boolean(),
 });
+
+export const DISCORD_HANDLE = /^@?[a-z0-9_.]{2,32}$/i;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -107,6 +118,11 @@ export const linkSchema = z
           message: "Use an email address like you@example.com",
         });
       }
+      return;
+    }
+
+    // Discord usernames have no public profile URL, so a bare handle is fine.
+    if (value.platform === "discord" && DISCORD_HANDLE.test(value.url)) {
       return;
     }
 
@@ -148,6 +164,10 @@ export const galleryPhotoSchema = z.object({
 /** Caption, alt text and visibility for photos uploaded from a device. */
 export const galleryUploadSchema = galleryPhotoSchema.omit({ imageUrl: true });
 
+export const backgroundTrackSchema = z.object({
+  title: optionalText(80, "Keep the track label under 80 characters"),
+});
+
 /** A public guestbook message. Links are refused to keep spam out. */
 export const guestbookSchema = z.object({
   name: z
@@ -164,6 +184,68 @@ export const guestbookSchema = z.object({
       (value) => !/(https?:\/\/|www\.|\.(com|net|org|ru|xyz|io)\b)/i.test(value),
       "Links aren't allowed in the guestbook",
     ),
+});
+
+const NO_LINKS = /(https?:\/\/|www\.|\.(com|net|org|ru|xyz|io))/i;
+
+/** A visitor's suggestion for Movies & more. */
+export const movieSuggestionSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(2, "What should be added?")
+    .max(120, "Keep the title under 120 characters")
+    .refine((value) => !NO_LINKS.test(value), "Links aren't allowed"),
+  note: z
+    .string()
+    .trim()
+    .max(300, "Keep the note under 300 characters")
+    .refine((value) => !NO_LINKS.test(value), "Links aren't allowed")
+    .default(""),
+  name: z.string().trim().max(40, "Keep the name under 40 characters").default(""),
+});
+
+/** Starting a chunked video upload in the admin. */
+export const videoUploadSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "Add a title")
+    .max(120, "Keep the title under 120 characters"),
+  description: optionalText(1000, "Keep the description under 1000 characters"),
+  originalName: z.string().trim().min(1).max(255),
+  size: z
+    .number()
+    .int()
+    .positive("That file is empty")
+    .max(60 * 1024 * 1024 * 1024, "Videos can be up to 60 GB"),
+});
+
+/** Editing a video's details in the admin. */
+export const videoDetailsSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "Add a title")
+    .max(120, "Keep the title under 120 characters"),
+  description: optionalText(1000, "Keep the description under 1000 characters"),
+  visible: z.boolean().default(true),
+  sisOnly: z.boolean().default(false),
+});
+
+export const sisPasswordSchema = z.object({
+  password: z
+    .string()
+    .min(6, "Use at least 6 characters")
+    .max(128, "Keep it under 128 characters"),
+});
+
+export const postSchema = z.object({
+  body: z
+    .string()
+    .trim()
+    .min(1, "Write something first")
+    .max(500, "Keep posts under 500 characters"),
 });
 
 export const passwordSchema = z

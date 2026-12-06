@@ -19,19 +19,70 @@ before finishing a change. Database work: `bun run db:migrate`, `bun run db:seed
 - Server Actions live next to their route in `actions.ts` with `"use server"` at the
   top. They must call `requireOwner()` from `lib/auth/session.ts` first, validate
   with zod, scope writes by `ownerId`, then `revalidatePath` the affected routes.
-  The one exception is `signGuestbookAction` in `app/actions.ts`: it is public by
-  design and relies on a honeypot, rate limits and a no-links rule instead.
+  The exceptions are `signGuestbookAction` in `app/actions.ts` (public by design;
+  honeypot, rate limits and a no-links rule) and `moderateGuestbookEntryAction` in
+  `app/guestbook/moderate/[id]/actions.ts`, which is authorised by the per-entry
+  token from the owner's Discord alert (`lib/guestbook-moderation.ts`, stored
+  hashed) and only changes that one entry. `likeAction` in `app/actions.ts` is
+  also public: one like per visitor per published video or guestbook entry,
+  rate limited, with visitors stored only as salted hashes (`lib/visitor.ts`).
+  `suggestMovieAction` (public) takes Movies & more suggestions with the
+  guestbook's protections; repeating an open title becomes a +1 for it.
+  `unlockSisMoviesAction` in `app/movies/actions.ts` (public) checks the Sis
+  Movies password (scrypt hash on `Profile`, set in Admin → Movies) with a
+  per-visitor rate limit and sets an HMAC cookie (`lib/sis-movies.ts`).
+  Videos with `sisOnly` never appear in public lists, the terminal or the
+  Latest upload card; their page, stream, poster and likes require that
+  cookie. The admin's Movies page also shows a `WatchLog` (Who's watching):
+  per-viewer IP, country, device, which video and where they stopped, fed by
+  the `/movies/watching` heartbeat and kept in `lib/watching.ts`
+  (`.data/watch-log.json`, 7 days); public code still only gets counts.
 - `lib/platforms.ts` is client-safe (labels/placeholders). `lib/social.ts` holds
   Simple Icons paths and is server-only; pass icon paths to client components as
   props instead of importing them.
 - `lib/theme.ts` is client-safe appearance metadata.
 - `lib/uploads.ts` is server-only and the only code that touches `UPLOAD_DIR`.
-  Uploads are sniffed by magic bytes (JPEG/PNG/WebP/GIF, never SVG), get random
+  Uploads are sniffed by magic bytes (JPEG/PNG/WebP/GIF images or MP3 audio,
+  never SVG), get random
   names, and are served by `app/uploads/[name]/route.ts`.
+- `lib/videos.ts` is server-only and the only code that touches `VIDEO_DIR`
+  (Movies & more). Videos arrive in 16 MB chunks through the route handlers in
+  `app/admin/movies/upload/` (Cloudflare caps one request at 100 MB), which are
+  guarded by `guardUpload()` (same-origin check plus a real session) instead of
+  Server Actions. ffmpeg then keeps, remuxes or transcodes each file to a
+  browser-playable MP4/WebM in a single background queue; `instrumentation.ts`
+  resumes conversions a restart interrupted. `/movies` and `/movies/[id]` are
+  public and only serve videos that are visible and ready (Range streaming).
+  While a video plays, `VideoPlayer` sends a heartbeat to `/movies/watching`;
+  `lib/watching.ts` keeps only in-memory counts per video (hashed visitors,
+  45-second window), and Sis Movies counts are only returned once unlocked.
+  `/movies?tab=suggestions` lists visitor suggestions (`MovieSuggestion`:
+  open / added / declined, managed in Admin → Movies). The admin uploader
+  takes many files or whole folders and sends two at a time.
 - `lib/spotify.ts` is server-only. It owns the Spotify refresh token and the shared,
   briefly cached now-playing state. Never select `spotifyRefreshToken` outside it,
   the OAuth callback and the disconnect action; public code only sees
   `spotifyConnectedAt`.
+- `lib/processes.ts` is server-only and the one place that lists the host's
+  running programs (one shared PowerShell snapshot). `lib/game-activity.ts`
+  and `lib/app-activity.ts` match it against the owner's lists and only pass
+  on what matched. The hero's `$ tasklist` panel (`/api/apps`, icons from
+  `/api/apps/icon/[name]`) shows only apps on the approved `trackedApps`
+  list (`lib/tracked-apps.ts`, edited in Admin → Profile): never window
+  titles, paths or any other process. An empty list hides the panel.
+- `lib/control.ts` (server-only) guards `/api/control`, the private API for the
+  Personal Control app (`deploy/control/`): loopback only, no Cloudflare
+  headers, and the key in `.data/control-token`.
+  The app's Customize tab edits the public page's look and layout
+  (`Profile.design`, parsed by the client-safe `lib/site-design.ts`: tagline,
+  top announcement, banner tint, effects off, hidden sections and up to 12
+  custom panels rendered by `CustomPanels`) and the main profile fields,
+  through the `design.get`, `design.update` and `profile.update` actions.
+  It also owns
+  `.data/control-settings.json` (maintenance mode, pause games, pause live
+  Spotify, custom status, pause video queue), which `lib/presence.ts`,
+  `lib/game-activity.ts`, `lib/spotify.ts`, `lib/videos.ts` and the public
+  pages read. `lib/control-data.ts` holds its reads, backup and restore.
 - Keep `lib/validation.ts` free of React and icon imports — it is shared by forms.
 
 ## Authentication rules
@@ -53,18 +104,63 @@ Passwords use scrypt via `lib/auth/password.ts`. Do not log credentials.
   `SubmitButton` and `FormMessage`. Every mutation shows a pending state and inline
   server errors.
 - Public profile must stay a server component. The view beacon, live system
-  monitor, live Spotify now-playing card, live game card and guestbook form are
-  the only client components.
+  monitor, live Spotify now-playing card, live game card, guestbook form,
+  background music player, boot screen, like buttons (`LikeButton`), the
+  open-apps panel (`TaskList`), the Movies player (`VideoPlayer`, which
+  remembers each visitor's position in localStorage only), the
+  Movies suggestion form (`SuggestionForm`), the live "watching now" badges
+  (`WatchingNow`) and the
+  effects layer (`TerminalFx`) are the only client components.
+- `TerminalFx` owns the interactive decoration: cursor spotlight, panel tilt,
+  decoding headings, click ripples, the hidden terminal (typing `help`,
+  `matrix`, `hack`, `sudo` or `whoami`, the backtick key, or any
+  `[data-open-terminal]` button; its commands like `ls`, `cat about.txt`,
+  `np`, `games`, `log` and `links` read `/api/terminal`, which returns only
+  what the public page already shows), the Konami "breach" and the 60-second idle
+  screensaver. It only touches text nodes it can restore and backs off from
+  any node React changes. `BackgroundMusic` drives the beat visuals (`--beat`
+  on `<html>`, code-rain speed, the hero's `[data-visualizer]` canvas) through
+  a Web Audio analyser, connected only once the audio context is running.
+- The boot screen (`BootScreen`, `lib/boot.ts`) shows once per tab session: an
+  inline script sets `html[data-boot]` before paint, page entrance animations stay
+  paused until it lifts, and its "press any key" doubles as the interaction the
+  background music needs. Without JavaScript it never appears.
 - The public page is a personal dashboard, not a developer portfolio or business
   landing page. It renders a terminal hero (avatar, name, live gauges), About Me,
-  Currently Listening, Guestbook, My Setup, Currently Playing and Recently Played.
-  The hero has no handle, headline, status, tags or copy-link chrome. Games are
+  Currently Listening, Guestbook, My Setup, Currently Playing and Recently Played,
+  with a server-rendered live ticker (`LiveTicker`) between hero and panels.
+  The hero has no handle, headline, tags or copy-link chrome; its only status
+  is the presence badge (`lib/presence.ts`: Windows idle time, rounded to 5
+  minutes, falling back to the last game session). About Me shows the visible
+  social links (via `/go/[id]`; a bare Discord username is shown, not linked).
+  When idle, the listening card falls back to the last Spotify track, then the
+  first favourite, and the game card shows the last recorded game. The home
+  page's link preview is `app/opengraph-image.tsx`, rendered live. Games are
   detected automatically (Discord's detectable list plus the owner's own list) and
   play sessions are stored in `GameSession` by a background sampler started from
   `instrumentation.ts`. Guestbook messages are published immediately; the owner
-  hides or deletes them in the admin. The photo gallery is admin-only for now.
+  hides or deletes them in the admin. Below the one-screen dashboard sit the photo wall (`PhotoGallery`, popover
+  lightbox, no JavaScript) and the status log (`StatusLog`, `Post` rows written
+  in Admin → Log, also served as RSS at `/feed.xml`); each appears once it has
+  content.
+  The hero bar links to the public Movies & more page (`/movies`), and a
+  Latest upload card appears once a video is ready. `/api/views` also records
+  one hashed visitor per day in `Visit` for "visitors this week".
+- `lib/spotify.ts` persists Spotify's rate-limit pause to a temp file so a
+  restart never asks early (asking during a ban extends it). While the API is
+  out of reach it reads the Spotify desktop app through the Windows media
+  session (title, artist, album, play state, position; window title as a last
+  resort) and looks the cover up in Apple's public iTunes search.
+- Profile image fields that point at expiring Discord attachment links are
+  copied into `UPLOAD_DIR` on save (`keepExpiringImage` in `lib/uploads.ts`).
 - Respect `prefers-reduced-motion`.
 - Do not add sound, autoplay media or heavy animation libraries without need.
+  The one exception is the owner's background track (`backgroundTrackUrl`, an
+  uploaded MP3 set in the admin): it starts on the visitor's first interaction,
+  fades in at low volume, and has a visible pause button remembered per device.
+- Motion is pure CSS in `app/globals.css` ("Living dashboard" and "Admin
+  polish"). Entrance animations use `backwards` fill so hover transforms keep
+  working, and every new animation needs a reduced-motion override.
 
 ## Adding public content
 

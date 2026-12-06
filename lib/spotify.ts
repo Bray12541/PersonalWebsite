@@ -1,5 +1,12 @@
 import "server-only";
 
+import { execFile } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
+
+import { readControlSettings } from "@/lib/control";
 import { db } from "@/lib/db";
 import { appOrigin, requestOrigin } from "@/lib/discord";
 
@@ -14,7 +21,7 @@ export const SPOTIFY_SCOPES = [
 const SPOTIFY_API = "https://api.spotify.com/v1";
 const CALLBACK_PATH = "/admin/spotify/callback";
 /** How long a now-playing answer is shared between visitors. */
-const NOW_PLAYING_TTL_MS = 3_000;
+const NOW_PLAYING_TTL_MS = 10_000;
 
 function readEnv(value: string | undefined) {
   return value?.trim() ?? "";
@@ -97,6 +104,9 @@ export type NowPlayingTrack = {
 export type NowPlayingState =
   | { status: "playing" | "paused"; track: NowPlayingTrack; progressMs: number; sampledAt: number }
   | { status: "recent"; track: NowPlayingTrack; playedAt: string; sampledAt: number }
+  // Read from the Spotify desktop app's window title while the API is out of
+  // reach: title and artist only, no artwork or progress.
+  | { status: "desktop"; track: NowPlayingTrack; sampledAt: number }
   | { status: "idle"; sampledAt: number }
   | { status: "unavailable"; sampledAt: number };
 
@@ -209,10 +219,267 @@ async function spotifyGet(path: string, token: string) {
   });
 }
 
+/** How often "recently played" may be asked; it only changes per song. */
+const RECENT_TTL_MS = 60_000;
+
+let lastPlayed: { track: NowPlayingTrack; playedAt: string } | null = null;
+let recentCheckedAt = 0;
+// Spotify can ask us to stay away for hours. Remember that across restarts:
+// asking again early only extends the ban.
+const BACKOFF_FILE = path.join(os.tmpdir(), "personal-spotify-backoff.json");
+
+function readBlockedUntil() {
+  try {
+    const value = Number(JSON.parse(readFileSync(BACKOFF_FILE, "utf8")).until);
+    return Number.isFinite(value) ? value : 0;
+  } catch {
+    return 0;
+  }
+}
+
+let blockedUntil = readBlockedUntil();
+let savedTrackKey: string | null = null;
+
+/** Spotify said "too many requests": stay quiet for as long as it asks. */
+function backOff(response: Response) {
+  const seconds = Number(response.headers.get("retry-after"));
+  const wait = Number.isFinite(seconds) && seconds > 0 ? seconds : 60;
+  blockedUntil = Date.now() + Math.min(Math.max(wait, 30), 86_400) * 1000;
+  try {
+    writeFileSync(BACKOFF_FILE, JSON.stringify({ until: blockedUntil }));
+  } catch {
+    // Not fatal: the pause still holds for this process.
+  }
+  console.error(`Spotify rate limited; pausing for ${Math.round(wait)}s`);
+}
+
+function remember(track: NowPlayingTrack, playedAt: string) {
+  if (lastPlayed && new Date(lastPlayed.playedAt) > new Date(playedAt)) return;
+  lastPlayed = { track, playedAt };
+
+  // Persist it as the profile's saved track, so the card still shows the
+  // latest song after a restart or while Spotify is rate limiting.
+  // Artwork in the key, so an API answer upgrades a desktop-app guess.
+  const key = `${track.title}|${track.artist}|${track.artworkUrl ? 1 : 0}`;
+  if (key === savedTrackKey) return;
+  savedTrackKey = key;
+  void db.profile
+    .updateMany({
+      data: {
+        nowPlayingTitle: track.title.slice(0, 120),
+        nowPlayingArtist: track.artist.slice(0, 120) || null,
+        nowPlayingArtworkUrl: track.artworkUrl,
+        nowPlayingUrl: track.url,
+      },
+    })
+    .catch((error) => {
+      savedTrackKey = null;
+      console.error("Saving the last Spotify track failed", error);
+    });
+}
+
+const execFileAsync = promisify(execFile);
+
+/*
+ * While the Web API is rate limited or unreachable, the site (which runs on
+ * the owner's PC) asks Windows what the Spotify desktop app is playing: the
+ * media session gives title, artist, album, play state and position. Windows
+ * will not hand the cover over to PowerShell, so artwork comes from Apple's
+ * public iTunes search, matched on artist and title. If the media session is
+ * unavailable, the app's window title ("Artist - Song") is the last resort.
+ */
+
+const MEDIA_SESSION_SCRIPT = [
+  "$ErrorActionPreference='Stop'",
+  "Add-Type -AssemblyName System.Runtime.WindowsRuntime",
+  "$m=[System.WindowsRuntimeSystemExtensions].GetMethods()|Where-Object{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'}|Select-Object -First 1",
+  "function Await($o,[Type]$t){$k=$m.MakeGenericMethod($t).Invoke($null,@($o));$null=$k.Wait(4000);$k.Result}",
+  "$T=[Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]",
+  "$P=[Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties,Windows.Media.Control,ContentType=WindowsRuntime]",
+  "$g=Await ($T::RequestAsync()) $T",
+  "$s=$g.GetSessions()|Where-Object{$_.SourceAppUserModelId -match 'spotify'}|Select-Object -First 1",
+  "if(-not $s){'{}';exit}",
+  "$p=Await ($s.TryGetMediaPropertiesAsync()) $P",
+  "$l=$s.GetTimelineProperties()",
+  "@{title=$p.Title;artist=$p.Artist;album=$p.AlbumTitle;status=[string]$s.GetPlaybackInfo().PlaybackStatus;position=[long]$l.Position.TotalMilliseconds;duration=[long]$l.EndTime.TotalMilliseconds;updated=$l.LastUpdatedTime.ToUnixTimeMilliseconds()}|ConvertTo-Json -Compress",
+].join("\n");
+
+type MediaSession = {
+  title?: string;
+  artist?: string;
+  album?: string;
+  status?: string;
+  position?: number;
+  duration?: number;
+  updated?: number;
+};
+
+async function powershell(script: string) {
+  const { stdout } = await execFileAsync(
+    "powershell.exe",
+    ["-NoProfile", "-NonInteractive", "-Command", script],
+    { windowsHide: true, timeout: 8_000 },
+  );
+  return stdout.trim();
+}
+
+async function mediaSession(): Promise<MediaSession | null> {
+  if (process.platform !== "win32") return null;
+  try {
+    const value = JSON.parse(await powershell(MEDIA_SESSION_SCRIPT)) as MediaSession;
+    return value.title && value.artist ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Titles the desktop app shows when nothing (or an ad) is playing. */
+const IDLE_WINDOW_TITLES = new Set([
+  "spotify",
+  "spotify free",
+  "spotify premium",
+  "advertisement",
+]);
+
+async function windowTitleTrack(): Promise<{ title: string; artist: string } | null> {
+  if (process.platform !== "win32") return null;
+  try {
+    const windowTitle = await powershell(
+      "Get-Process Spotify -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle } | Select-Object -First 1 -ExpandProperty MainWindowTitle",
+    );
+    if (!windowTitle || IDLE_WINDOW_TITLES.has(windowTitle.toLowerCase())) return null;
+    const separator = windowTitle.indexOf(" - ");
+    if (separator <= 0) return null;
+    const artist = windowTitle.slice(0, separator).trim();
+    const title = windowTitle.slice(separator + 3).trim();
+    return artist && title ? { title, artist } : null;
+  } catch {
+    return null;
+  }
+}
+
+const artworkCache = new Map<string, string | null>();
+
+function normalize(value: string) {
+  return value
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+/** Cover art for a song from the iTunes search API, cached per song. */
+async function lookupArtwork(artist: string, title: string, album: string | null) {
+  const key = normalize(`${artist}|${title}|${album ?? ""}`);
+  if (artworkCache.has(key)) return artworkCache.get(key) ?? null;
+
+  let artwork: string | null = null;
+  try {
+    const term = `${artist} ${title}`.slice(0, 200);
+    const response = await fetch(
+      `https://itunes.apple.com/search?entity=song&limit=10&term=${encodeURIComponent(term)}`,
+      { cache: "no-store", signal: AbortSignal.timeout(5_000) },
+    );
+    if (response.ok) {
+      const body = (await response.json().catch(() => null)) as {
+        results?: {
+          artistName?: string;
+          trackName?: string;
+          collectionName?: string;
+          artworkUrl100?: string;
+        }[];
+      } | null;
+      const wantArtist = normalize(artist);
+      const wantAlbum = normalize(album ?? "");
+      const wantTitle = normalize(title).split(" ")[0] ?? "";
+      const candidates = (body?.results ?? []).filter((result) => {
+        const got = normalize(result.artistName ?? "");
+        return got && (got.includes(wantArtist) || wantArtist.includes(got));
+      });
+      const best =
+        candidates.find((r) => wantAlbum && normalize(r.collectionName ?? "") === wantAlbum) ??
+        candidates.find((r) => normalize(r.trackName ?? "").startsWith(wantTitle)) ??
+        candidates[0];
+      const url = best?.artworkUrl100;
+      if (url && /^https:\/\/[a-z0-9.-]+\.mzstatic\.com\//i.test(url)) {
+        artwork = url.replace(/\/\d+x\d+bb\.(jpg|png)$/i, "/600x600bb.$1");
+      }
+    }
+  } catch {
+    artwork = null;
+  }
+
+  if (artworkCache.size > 300) artworkCache.clear();
+  artworkCache.set(key, artwork);
+  return artwork;
+}
+
+function searchUrl(artist: string, title: string) {
+  return `https://open.spotify.com/search/${encodeURIComponent(`${artist} ${title}`)}`;
+}
+
+async function fallbackState(sampledAt: number): Promise<NowPlayingState> {
+  const session = await mediaSession();
+  if (session?.title && session.artist) {
+    const status = session.status === "Playing" ? "playing" : session.status === "Paused" ? "paused" : null;
+    if (status) {
+      const album = session.album?.trim() || null;
+      const track: NowPlayingTrack = {
+        title: session.title.slice(0, 200),
+        artist: session.artist.slice(0, 200),
+        album,
+        artworkUrl: await lookupArtwork(session.artist, session.title, album),
+        url: searchUrl(session.artist, session.title),
+        durationMs: Math.max(0, session.duration ?? 0),
+      };
+      remember(track, new Date(sampledAt).toISOString());
+
+      // Position is as of `updated`; move it on to now while playing.
+      const since = status === "playing" && session.updated ? Math.max(0, sampledAt - session.updated) : 0;
+      const progressMs = Math.max(0, (session.position ?? 0) + since);
+      if (track.durationMs > 0) {
+        return {
+          status,
+          track,
+          progressMs: Math.min(track.durationMs, progressMs),
+          sampledAt,
+        };
+      }
+      return { status: "desktop", track, sampledAt };
+    }
+  }
+
+  const fromTitle = await windowTitleTrack();
+  if (fromTitle) {
+    const track: NowPlayingTrack = {
+      ...fromTitle,
+      album: null,
+      artworkUrl: await lookupArtwork(fromTitle.artist, fromTitle.title, null),
+      url: searchUrl(fromTitle.artist, fromTitle.title),
+      durationMs: 0,
+    };
+    remember(track, new Date(sampledAt).toISOString());
+    return { status: "desktop", track, sampledAt };
+  }
+
+  return lastPlayedState(sampledAt);
+}
+
+function lastPlayedState(sampledAt: number): NowPlayingState {
+  return lastPlayed
+    ? { status: "recent", ...lastPlayed, sampledAt }
+    : { status: "idle", sampledAt };
+}
+
 async function fetchNowPlaying(): Promise<NowPlayingState> {
   const sampledAt = Date.now();
+  if (sampledAt < blockedUntil) return fallbackState(sampledAt);
+
   const token = await getAccessToken();
-  if (!token) return { status: "unavailable", sampledAt };
+  if (!token) {
+    const fallback = await fallbackState(sampledAt);
+    return fallback.status === "idle" ? { status: "unavailable", sampledAt } : fallback;
+  }
 
   const current = await spotifyGet(
     "/me/player/currently-playing?additional_types=track,episode",
@@ -224,6 +491,11 @@ async function fetchNowPlaying(): Promise<NowPlayingState> {
     return { status: "unavailable", sampledAt };
   }
 
+  if (current.status === 429) {
+    backOff(current);
+    return fallbackState(sampledAt);
+  }
+
   if (current.ok && current.status !== 204) {
     const body = (await current.json().catch(() => null)) as {
       is_playing?: boolean;
@@ -233,6 +505,7 @@ async function fetchNowPlaying(): Promise<NowPlayingState> {
     const track = toTrack(body?.item);
 
     if (track) {
+      remember(track, new Date(sampledAt).toISOString());
       return {
         status: body?.is_playing ? "playing" : "paused",
         track,
@@ -244,19 +517,22 @@ async function fetchNowPlaying(): Promise<NowPlayingState> {
     console.error(`Spotify currently-playing failed with ${current.status}`);
   }
 
+  if (sampledAt - recentCheckedAt < RECENT_TTL_MS) return lastPlayedState(sampledAt);
+  recentCheckedAt = sampledAt;
+
   const recent = await spotifyGet("/me/player/recently-played?limit=1", token);
-  if (recent.ok) {
+  if (recent.status === 429) {
+    backOff(recent);
+  } else if (recent.ok) {
     const body = (await recent.json().catch(() => null)) as {
       items?: { track?: SpotifyItem; played_at?: string }[];
     } | null;
     const latest = body?.items?.[0];
     const track = toTrack(latest?.track ? { ...latest.track, type: "track" } : null);
-    if (track && latest?.played_at) {
-      return { status: "recent", track, playedAt: latest.played_at, sampledAt };
-    }
+    if (track && latest?.played_at) remember(track, latest.played_at);
   }
 
-  return { status: "idle", sampledAt };
+  return lastPlayedState(sampledAt);
 }
 
 /**
@@ -266,6 +542,11 @@ async function fetchNowPlaying(): Promise<NowPlayingState> {
 export async function getNowPlaying(): Promise<NowPlayingState> {
   if (!spotifyConfig().configured) {
     return { status: "unavailable", sampledAt: Date.now() };
+  }
+
+  // Paused from Personal Control: nothing live until it is switched back on.
+  if (readControlSettings().hideSpotify) {
+    return { status: "idle", sampledAt: Date.now() };
   }
 
   if (cached && Date.now() - cached.sampledAt < NOW_PLAYING_TTL_MS) {
@@ -292,4 +573,8 @@ export async function getNowPlaying(): Promise<NowPlayingState> {
 export function resetSpotifyCache() {
   accessToken = null;
   cached = null;
+  lastPlayed = null;
+  recentCheckedAt = 0;
+  blockedUntil = 0;
+  savedTrackKey = null;
 }
