@@ -120,7 +120,7 @@ export function NowPlayingView({
                 {track.title}
               </h3>
               <p className="mt-1.5 truncate text-[11px] text-[color:var(--term-muted)]">
-                <span aria-hidden="true" className="term-accent">
+                <span aria-hidden="true" className="term-accent t-hacker">
                   {"//"}
                 </span>{" "}
                 {track.artist || "unknown_artist"}
@@ -133,7 +133,7 @@ export function NowPlayingView({
                   rel="noreferrer"
                   className="term-button mt-4 w-fit"
                 >
-                  <span aria-hidden="true">&gt;</span>
+                  <span aria-hidden="true" className="t-hacker">&gt;</span>
                   <SoftText text={linkLabel} />
                   <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
                 </a>

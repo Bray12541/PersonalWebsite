@@ -80,10 +80,14 @@ export function LikeButton({
       data-liked={liked ? "true" : undefined}
     >
       <Heart
-        className={cn(size === "md" ? "h-3.5 w-3.5" : "h-3 w-3", liked && "fill-current")}
+        className={cn("t-hacker", size === "md" ? "h-3.5 w-3.5" : "h-3 w-3", liked && "fill-current")}
         strokeWidth={1.8}
         aria-hidden="true"
       />
+      {/* Bunny theme: a carrot instead of a heart. */}
+      <span aria-hidden="true" className="like-carrot t-bunny">
+        🥕
+      </span>
       {count}
     </button>
   );

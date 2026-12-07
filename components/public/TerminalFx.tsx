@@ -610,10 +610,18 @@ export function TerminalFx({ name }: TerminalFxProps) {
       ripple.className = "fx-ripple";
       ripple.style.left = `${event.clientX}px`;
       ripple.style.top = `${event.clientY}px`;
-      for (let index = 0; index < 5; index += 1) {
+      // Bunny theme: paw prints and sparkles instead of flying ones and zeros.
+      const bunny = document.querySelector('.dashboard-shell[data-theme="hacker"]') === null;
+      for (let index = 0; index < (bunny ? 3 : 5); index += 1) {
         const bit = document.createElement("span");
         bit.className = "fx-bit";
-        bit.textContent = Math.random() > 0.5 ? "1" : "0";
+        bit.textContent = bunny
+          ? index === 1
+            ? "✨"
+            : "🐾"
+          : Math.random() > 0.5
+            ? "1"
+            : "0";
         const angle = Math.random() * Math.PI * 2;
         const distance = 22 + Math.random() * 30;
         bit.style.setProperty("--dx", `${Math.cos(angle) * distance}px`);

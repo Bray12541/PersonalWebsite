@@ -3413,3 +3413,157 @@ html[data-music="on"] .live-panel .term-segmented > div {
     left: 12px;
   }
 }
+
+/* Bunny theme polish ----------------------------------------------------- */
+
+.dashboard-shell:not([data-theme="hacker"]) {
+  /* Banner: blended into the night sky. "Tinted to accent colour" turns the
+     photo into a blue monochrome; every tint gets a soft navy fade. */
+  &[data-banner-tint="terminal"] .hero-banner {
+    filter: grayscale(1) contrast(1.1) brightness(0.62);
+  }
+
+  &[data-banner-tint="terminal"] .hero-banner-tint {
+    display: block;
+    background: linear-gradient(160deg, #3b7dff 0%, #14305e 55%, #0a1630 100%);
+    mix-blend-mode: color;
+    opacity: 0.95;
+  }
+
+  &[data-banner-tint="original"] .hero-banner-tint,
+  &[data-banner-tint="mono"] .hero-banner-tint {
+    display: block;
+    background: linear-gradient(180deg, rgb(10 22 48 / 0.15), rgb(10 22 48 / 0.55));
+  }
+
+  /* A soft glowing line between the hero and the cards. */
+  & .dashboard-hero::after {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 6;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, #6fb6ff 30%, #bfe6ff 50%, #6fb6ff 70%, transparent);
+    box-shadow: 0 0 14px rgb(111 182 255 / 0.6);
+    content: "";
+  }
+
+  & .hero-visualizer {
+    height: 44px;
+  }
+
+  /* Hero greeting reads as a greeting, not a tiny prompt. */
+  & .dashboard-hero .term-prompt {
+    font-size: 15px;
+    font-weight: 700;
+    color: #9fd8ff;
+  }
+
+  & .hero-tagline {
+    font-size: 15px;
+    letter-spacing: 0.01em;
+  }
+
+  /* Bigger, calmer small print. */
+  & .term-label,
+  & .term-prompt {
+    font-size: 12px;
+  }
+
+  & [class*="text-[9px]"] {
+    font-size: 11px !important;
+  }
+
+  & [class*="text-[10px]"] {
+    font-size: 11.5px !important;
+  }
+
+  & .dashboard-card .uppercase,
+  & .live-panel .uppercase {
+    text-transform: none;
+  }
+
+  & [class*="tracking-[0.1"],
+  & [class*="tracking-[0.2"] {
+    letter-spacing: 0.02em !important;
+  }
+
+  & .live-ticker {
+    background: rgb(10 22 48 / 0.7);
+    font-size: 12px;
+    letter-spacing: 0.02em;
+  }
+
+  /* Cards lift with a soft blue glow that follows the cursor. */
+  & .dashboard-card.motion-lift:hover {
+    transform: translateY(-3px);
+  }
+
+  & .dashboard-card[data-tilt] {
+    background:
+      radial-gradient(360px circle at var(--px, -999px) var(--py, -999px), rgb(111 182 255 / 0.14), transparent 65%),
+      linear-gradient(160deg, rgb(127 176 255 / 0.09), rgb(255 255 255 / 0.015) 45%),
+      rgb(12 26 56 / 0.72);
+  }
+
+  /* Guestbook: no forced height, so a short list doesn't leave a gap. */
+  & #guestbook {
+    min-height: 0;
+  }
+
+  /* Carrot likes. */
+  & .like-button {
+    border-radius: 999px;
+  }
+
+  & .like-carrot {
+    font-size: 0.95em;
+    line-height: 1;
+    filter: grayscale(0.6) opacity(0.75);
+    transition: filter 200ms ease, transform 200ms ease;
+  }
+
+  & .like-button:hover .like-carrot,
+  & .like-button[data-liked] .like-carrot {
+    filter: none;
+    transform: rotate(-12deg) scale(1.15);
+  }
+
+  & .like-button[data-liked] {
+    box-shadow: 0 0 12px rgb(255 160 80 / 0.35);
+  }
+
+  /* Paw-print clicks. */
+  & .fx-ripple::before {
+    border-color: #9fd8ff;
+    box-shadow: 0 0 14px rgb(111 182 255 / 0.6);
+  }
+
+  & .fx-bit {
+    font-family: inherit;
+    font-size: 13px;
+    text-shadow: none;
+  }
+}
+
+/* Phones: keep the hero light and readable. */
+@media (max-width: 640px) {
+  .dashboard-shell:not([data-theme="hacker"]) {
+    & .bunny-moon {
+      top: 9vh;
+      right: 5vw;
+      width: 46px;
+      height: 46px;
+    }
+
+    & .bunny-ear {
+      border-width: 3px;
+    }
+
+    & .dashboard-card {
+      border-radius: 18px;
+    }
+
+  }
+}

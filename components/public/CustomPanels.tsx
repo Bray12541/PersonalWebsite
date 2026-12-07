@@ -64,7 +64,7 @@ export function CustomPanels({ panels }: { panels: CustomPanel[] }) {
                 rel="noopener noreferrer"
                 className="term-button mt-4 self-start"
               >
-                <span aria-hidden="true">&gt;</span>
+                <span aria-hidden="true" className="t-hacker">&gt;</span>
                 {panel.linkLabel || "open"}
               </a>
             ) : null}

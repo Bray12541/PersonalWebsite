@@ -83,7 +83,7 @@ export async function RecentGames() {
                     {game.title}
                   </span>
                   <span className="block font-mono text-[9px] uppercase tracking-[0.14em] text-[color:var(--term-muted)]">
-                    {timeAgo(now - game.lastPlayedAt.getTime())}
+                    <SoftText text={timeAgo(now - game.lastPlayedAt.getTime())} />
                   </span>
                 </span>
                 <span className="shrink-0 font-mono text-[10px] tabular-nums text-[color:var(--term-body)]">

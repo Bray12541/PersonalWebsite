@@ -28,7 +28,7 @@ export function SisUnlockForm() {
           className="term-input w-full sm:max-w-xs"
         />
         <button type="submit" className="term-button shrink-0" disabled={pending}>
-          <span aria-hidden="true">&gt;</span>
+          <span aria-hidden="true" className="t-hacker">&gt;</span>
           {pending ? "checking…" : "unlock"}
         </button>
       </div>

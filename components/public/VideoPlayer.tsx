@@ -139,7 +139,7 @@ export function VideoPlayer({
       {resumedAt !== null ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[color:var(--term-line)] px-5 py-2 font-mono text-[11px] text-[color:var(--term-muted)] sm:px-6">
           <span>
-            <span aria-hidden="true">&gt; </span>
+            <span aria-hidden="true" className="t-hacker">&gt; </span>
             resumed_at {formatClock(resumedAt)}
           </span>
           <button

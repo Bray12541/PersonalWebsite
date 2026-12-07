@@ -58,7 +58,7 @@ export async function LiveTicker({ profile }: LiveTickerProps) {
     [
       "guestbook",
       `${entries.length} ${entries.length === 1 ? "msg" : "msgs"}${
-        latest ? ` // latest from ${latest.name}` : ""
+        latest ? ` · latest from ${latest.name}` : ""
       }`,
     ],
     ["sys_uptime", formatUptime(os.uptime())],

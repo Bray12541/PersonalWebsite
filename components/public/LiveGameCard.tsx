@@ -198,7 +198,7 @@ export function LiveGameCard({
           aria-hidden="true"
         />
         <p className="mt-2 font-mono text-[10px] text-[color:var(--term-muted)]">
-          nothing_playing
+          <SoftText text="nothing_playing" />
         </p>
         {previous ? (
           <p className="mt-3 flex max-w-full items-center gap-2 rounded-sm border border-[color:var(--term-line-soft)] px-2 py-1 font-mono text-[10px] text-[color:var(--term-body)]">
@@ -213,7 +213,7 @@ export function LiveGameCard({
               last: <span className="text-[color:var(--term-bright)]">{previous.title}</span>
             </span>
             <span className="shrink-0 text-[color:var(--term-muted)]">
-              · {agoText(serverNow - previous.endedAt)}
+              · <SoftText text={agoText(serverNow - previous.endedAt)} />
             </span>
           </p>
         ) : null}

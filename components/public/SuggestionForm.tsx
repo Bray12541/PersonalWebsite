@@ -101,7 +101,7 @@ export function SuggestionForm() {
           )}
         </p>
         <button type="submit" className="term-button shrink-0" disabled={pending}>
-          <span aria-hidden="true">&gt;</span>
+          <span aria-hidden="true" className="t-hacker">&gt;</span>
           {pending ? "sending…" : "suggest"}
         </button>
       </div>

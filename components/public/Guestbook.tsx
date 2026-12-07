@@ -3,7 +3,7 @@ import { MessageSquarePlus, MessagesSquare } from "lucide-react";
 import { GuestbookForm } from "@/components/public/GuestbookForm";
 import { LikeButton } from "@/components/public/LikeButton";
 import { getGuestbookEntries } from "@/lib/profile";
-import { ThemeText } from "@/components/public/ThemeText";
+import { SoftText, ThemeText } from "@/components/public/ThemeText";
 
 function timeAgo(ms: number) {
   const minutes = Math.floor(ms / 60_000);
@@ -62,7 +62,7 @@ export async function Guestbook() {
                       {entry.name}
                     </span>
                     <span className="shrink-0 text-[color:var(--term-muted)]">
-                      {timeAgo(now - entry.createdAt.getTime())}
+                      <SoftText text={timeAgo(now - entry.createdAt.getTime())} />
                     </span>
                   </p>
                   <LikeButton
