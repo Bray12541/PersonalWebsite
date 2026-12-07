@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 
 import type { AppActivity, OpenApp } from "@/lib/app-activity";
 import { cn } from "@/lib/utils";
+import { SoftText, ThemeText } from "@/components/public/ThemeText";
 
 type LiveAppActivity = AppActivity & { serverNow: number };
 
@@ -109,13 +110,20 @@ export function TaskList() {
           </span>
           <div className="min-w-0">
             <p className="truncate font-mono text-[9px] uppercase tracking-[0.18em] text-[color:var(--term-bright)]">
-              <span aria-hidden="true" className="term-accent">
-                $
-              </span>{" "}
-              tasklist
+              <ThemeText
+                hacker={
+                  <>
+                    <span aria-hidden="true" className="term-accent">
+                      $
+                    </span>{" "}
+                    tasklist
+                  </>
+                }
+                bunny="🪟 Open apps"
+              />
             </p>
             <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.14em] text-[color:var(--term-muted)]">
-              {"// open_apps"}
+              <ThemeText hacker="// open_apps" bunny="what I have open" />
             </p>
           </div>
         </div>
@@ -159,7 +167,7 @@ export function TaskList() {
         ) : null}
         {state && shown.length === 0 ? (
           <li className="font-mono text-[10px] text-[color:var(--term-muted)]">
-            {unavailable ? "tasklist.offline" : "no_tracked_apps_open"}
+            <SoftText text={unavailable ? "tasklist.offline" : "no_tracked_apps_open"} />
           </li>
         ) : null}
       </ul>

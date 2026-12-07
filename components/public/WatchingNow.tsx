@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 
+import { SoftText } from "@/components/public/ThemeText";
+
 // Live "watching now" counts for Movies & more. One shared poller of
 // /movies/watching feeds every badge on the page; it only runs while
 // something is mounted and the tab is visible.
@@ -84,9 +86,13 @@ export function WatchingSummary({ tab }: { tab: "watch" | "sis" }) {
         />
       ) : null}
       <span className={total > 0 ? "text-[var(--accent)]" : undefined}>
-        {total > 0
-          ? `// ${total} ${total === 1 ? "person" : "people"} watching now`
-          : "// nobody watching right now"}
+        <SoftText
+          text={
+            total > 0
+              ? `// ${total} ${total === 1 ? "person" : "people"} watching now`
+              : "// nobody watching right now"
+          }
+        />
       </span>
     </span>
   );

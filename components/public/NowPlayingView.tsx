@@ -2,6 +2,7 @@
 
 import { ArrowUpRight, Music2 } from "lucide-react";
 import type { ReactNode } from "react";
+import { SoftText, ThemeText } from "@/components/public/ThemeText";
 
 /**
  * Pure markup for the listening panel. It has no hooks so the server
@@ -83,9 +84,9 @@ export function NowPlayingView({
               <span aria-hidden="true" className="term-accent">
                 $
               </span>
-              now_playing
+              <ThemeText hacker="now_playing" bunny="🎧 Listening to" />
             </h2>
-            <p className="term-label mt-1">{`// ${label}`}</p>
+            <p className="term-label mt-1"><SoftText text={`// ${label}`} /></p>
           </div>
         </div>
         <Equalizer active={active} />
@@ -133,7 +134,7 @@ export function NowPlayingView({
                   className="term-button mt-4 w-fit"
                 >
                   <span aria-hidden="true">&gt;</span>
-                  {linkLabel}
+                  <SoftText text={linkLabel} />
                   <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
                 </a>
               ) : (

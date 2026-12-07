@@ -3,6 +3,8 @@
 import { Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { ThemeText } from "@/components/public/ThemeText";
+
 type BackgroundMusicProps = {
   src: string;
   title: string | null;
@@ -286,7 +288,10 @@ export function BackgroundMusic({ src, title }: BackgroundMusicProps) {
       </span>
       <span className="bg-music-text">
         <span className="bg-music-prompt">
-          {playing ? "$ site_music" : waiting ? "$ click_anywhere_to_play" : "$ site_music · paused"}
+          <ThemeText
+            hacker={playing ? "$ site_music" : waiting ? "$ click_anywhere_to_play" : "$ site_music · paused"}
+            bunny={playing ? "🎵 now playing" : waiting ? "🎵 click anywhere to play" : "🎵 paused"}
+          />
         </span>
         <span className="bg-music-title">{label}</span>
       </span>

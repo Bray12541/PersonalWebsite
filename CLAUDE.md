@@ -116,11 +116,17 @@ Sis Movies password uses scrypt via `lib/auth/password.ts`.
 
 ## UI conventions
 
-- The public profile is a green-on-black terminal: mono type everywhere (JetBrains
-  Mono), neon accent-driven lettering, code rain, scanlines and a CRT sweep, a
-  window-frame hero (`$ whoami`, avatar, live gauges) and squared glass panels with
-  `$ about_me`-style prompts. The owner's tools live in the Personal Control app,
-  not on the site.
+- The public site has two themes, picked in the app's Customize tab
+  (`Profile.design.theme`, `lib/site-design.ts`). **Bunny** (the default) is a
+  dark blue night sky: Nunito type, stars, a moon and a hopping bunny, rounded
+  glass cards, bunny ears on the avatar and friendly headings ("🐰 About me").
+  **Hacker** is the original green-on-black terminal: JetBrains Mono, code rain,
+  scanlines, a CRT sweep and `$ about_me`-style prompts. The shell carries
+  `data-theme`; bunny styles are the "Bunny theme" block at the end of
+  `app/globals.css`, scoped to `.dashboard-shell:not([data-theme="hacker"])`.
+  Wording that differs goes through `ThemeText` / `SoftText`
+  (`components/public/ThemeText.tsx`), which render both and let CSS pick.
+  The owner's tools live in the Personal Control app, not on the site.
 - Use `components/ui/button.tsx` (`buttonVariants` for links) and `SubmitButton`.
   Every mutation shows a pending state and inline server errors.
 - Public profile must stay a server component. The view beacon, live system

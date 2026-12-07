@@ -13,6 +13,7 @@ import { SocialIcon } from "@/components/public/SocialIcon";
 import { defaultLinkLabel } from "@/lib/platforms";
 import type { PublicProfile } from "@/lib/profile";
 import { DISCORD_HANDLE } from "@/lib/validation";
+import { ThemeText } from "@/components/public/ThemeText";
 
 type AboutSectionProps = {
   profile: PublicProfile;
@@ -57,7 +58,7 @@ export function AboutSection({ profile, interests }: AboutSectionProps) {
           <span aria-hidden="true" className="term-accent">
             $
           </span>
-          about_me
+          <ThemeText hacker="about_me" bunny="🐰 About me" />
         </h2>
       </div>
 
@@ -75,7 +76,7 @@ export function AboutSection({ profile, interests }: AboutSectionProps) {
 
       {links.length > 0 ? (
         <div className="relative z-10 mt-5">
-          <p className="term-label">{"// find_me"}</p>
+          <p className="term-label"><ThemeText hacker="// find_me" bunny="find me here" /></p>
           <ul className="mt-3 flex flex-wrap gap-2">
             {links.map((link) => {
               const label = link.label?.trim() || defaultLinkLabel(link.platform);
@@ -118,7 +119,7 @@ export function AboutSection({ profile, interests }: AboutSectionProps) {
 
       {visibleInterests.length > 0 ? (
         <div className="relative z-10 mt-auto pt-6">
-          <p className="term-label">{"// interests"}</p>
+          <p className="term-label"><ThemeText hacker="// interests" bunny="things I like" /></p>
           <div className="mt-3 flex flex-wrap gap-1.5">
             {visibleInterests.map((interest) => {
               const Icon = interestIcon(interest);

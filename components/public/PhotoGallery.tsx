@@ -3,6 +3,7 @@
 import { ArrowUpRight, Camera, Images, Maximize2, X } from "lucide-react";
 
 import { uploadSrc } from "@/lib/image-source";
+import { ThemeText } from "@/components/public/ThemeText";
 
 type GalleryPhoto = {
   id: string;
@@ -52,9 +53,9 @@ export function PhotoGallery({ photos }: PhotoGalleryProps) {
               <span aria-hidden="true" className="term-accent">
                 $
               </span>
-              photo_gallery
+              <ThemeText hacker="photo_gallery" bunny="📷 Photos" />
             </h2>
-            <p className="term-label mt-1">{"// collected_frames"}</p>
+            <p className="term-label mt-1"><ThemeText hacker="// collected_frames" bunny="little snapshots" /></p>
           </div>
         </div>
 

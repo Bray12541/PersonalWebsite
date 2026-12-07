@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { SystemUsage } from "@/lib/system-types";
 import { prefersReducedMotion, useBootDone } from "@/lib/use-boot-done";
 import { cn, formatBytes } from "@/lib/utils";
+import { SoftText, ThemeText } from "@/components/public/ThemeText";
 
 type Connection = "connecting" | "live" | "reconnecting" | "offline";
 
@@ -196,7 +197,7 @@ function Metric({
         className="mt-2 truncate font-mono text-[9px] uppercase tracking-[0.08em] text-[color:var(--term-muted)]"
         title={detail}
       >
-        {detail}
+        <SoftText text={detail} />
       </p>
     </div>
   );
@@ -301,13 +302,20 @@ export function LiveStats({ fallbackLoads }: LiveStatsProps) {
           </span>
           <div className="min-w-0">
             <p className="truncate font-mono text-[9px] uppercase tracking-[0.18em] text-[color:var(--term-bright)]">
-              <span aria-hidden="true" className="term-accent">
-                $
-              </span>{" "}
-              system_activity
+              <ThemeText
+                hacker={
+                  <>
+                    <span aria-hidden="true" className="term-accent">
+                      $
+                    </span>{" "}
+                    system_activity
+                  </>
+                }
+                bunny="💻 My PC right now"
+              />
             </p>
             <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.14em] text-[color:var(--term-muted)]">
-              {"// this_machine"}
+              <ThemeText hacker="// this_machine" bunny="how hard it's working" />
             </p>
           </div>
         </div>

@@ -6,6 +6,7 @@ import { Gamepad2, HardDrive } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import type { GameActivity } from "@/lib/game-activity";
+import { SoftText, ThemeText } from "@/components/public/ThemeText";
 
 export type LiveGameActivity = GameActivity & { serverNow: number };
 
@@ -236,9 +237,9 @@ export function LiveGameCard({
               <span aria-hidden="true" className="term-accent">
                 $
               </span>
-              in_rotation
+              <ThemeText hacker="in_rotation" bunny="🎮 Playing" />
             </h2>
-            <p className="term-label mt-1">{label}</p>
+            <p className="term-label mt-1"><SoftText text={label} /></p>
           </div>
         </div>
       </div>

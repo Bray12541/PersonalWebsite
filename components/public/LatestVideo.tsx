@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { getPublicVideos } from "@/lib/profile";
 import { formatDuration } from "@/lib/videos";
+import { ThemeText } from "@/components/public/ThemeText";
 
 /** The newest Movies & more upload. Renders nothing until there is one. */
 export async function LatestVideo() {
@@ -29,9 +30,9 @@ export async function LatestVideo() {
               <span aria-hidden="true" className="term-accent">
                 $
               </span>
-              latest_upload
+              <ThemeText hacker="latest_upload" bunny="🎬 Latest upload" />
             </h2>
-            <p className="term-label mt-1">{"// movies_&_more"}</p>
+            <p className="term-label mt-1"><ThemeText hacker="// movies_&_more" bunny="fresh in Movies & more" /></p>
           </div>
         </div>
         <Link href="/movies" className="term-link-button">

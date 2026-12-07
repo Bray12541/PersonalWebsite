@@ -1346,10 +1346,11 @@ namespace PersonalControl
             new[] { "boot", "Boot screen" }, new[] { "bannerDrift", "Banner drift" },
         };
         static readonly string[] TintIds = { "terminal", "mono", "original" };
+        static readonly string[] ThemeIds = { "bunny", "hacker" };
 
         TextBox cName, cAccent, cAvatar, cBanner, cBio, cTagline, cAnnounce, cAnnounceUrl;
         TextBox pTitle, pImage, pLink, pLinkLabel, pBody;
-        ComboBox cBackground, cTint;
+        ComboBox cBackground, cTint, cTheme;
         CheckBox cGlow;
         Label customizeNote;
         ListBox panelList;
@@ -1391,6 +1392,8 @@ namespace PersonalControl
             AddLabel(look, "Link", 474, 68, Ui.Muted, Ui.Small); cAnnounceUrl = AddText(look, 510, 64, w - 526, "Optional https:// link");
             AddLabel(look, "Banner photo", 12, 100, Ui.Muted, Ui.Small);
             cTint = AddCombo(look, 100, 96, 190, new[] { "Tinted to accent colour", "Black and white", "Original colours" });
+            AddLabel(look, "Theme", 320, 100, Ui.Muted, Ui.Small);
+            cTheme = AddCombo(look, 370, 96, 220, new[] { "Bunny (dark blue)", "Hacker (green terminal)" });
             int ex = 12;
             foreach (var effect in SiteEffects)
             {
@@ -1553,6 +1556,7 @@ namespace PersonalControl
                 cAnnounce.Text = Json.Str(design, "announcement") ?? "";
                 cAnnounceUrl.Text = Json.Str(design, "announcementUrl") ?? "";
                 cTint.SelectedIndex = Math.Max(0, Array.IndexOf(TintIds, Json.Str(design, "bannerTint")));
+                cTheme.SelectedIndex = Math.Max(0, Array.IndexOf(ThemeIds, Json.Str(design, "theme")));
                 var off = Json.Arr(design, "effectsOff").Select(v => Convert.ToString(v)).ToList();
                 foreach (var pair in effectChecks) pair.Value.Checked = !off.Contains(pair.Key);
                 var hidden = Json.Arr(design, "hidden").Select(v => Convert.ToString(v)).ToList();
@@ -1601,6 +1605,7 @@ namespace PersonalControl
                 { "announcement", cAnnounce.Text.Trim() },
                 { "announcementUrl", cAnnounceUrl.Text.Trim() },
                 { "bannerTint", TintIds[Math.Max(0, cTint.SelectedIndex)] },
+                { "theme", ThemeIds[Math.Max(0, cTheme.SelectedIndex)] },
                 { "effectsOff", effectChecks.Where(p => !p.Value.Checked).Select(p => p.Key).ToArray() },
                 { "hidden", sectionChecks.Where(p => !p.Value.Checked).Select(p => p.Key).ToArray() },
                 { "panels", customPanels.ToArray() },

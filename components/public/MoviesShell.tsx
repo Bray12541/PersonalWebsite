@@ -3,7 +3,9 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 
 import { TerminalBackdrop } from "@/components/public/TerminalBackdrop";
+import { ThemeText } from "@/components/public/ThemeText";
 import { getPublicProfile } from "@/lib/profile";
+import { parseDesign } from "@/lib/site-design";
 import { isBackgroundId, safeAccent } from "@/lib/theme";
 
 /** Shared frame for the Movies & more pages: same terminal look as the profile. */
@@ -28,6 +30,7 @@ export async function MoviesShell({
   return (
     <div
       className="dashboard-shell relative isolate min-h-dvh overflow-x-clip"
+      data-theme={parseDesign(profile?.design).theme}
       data-background={background}
       data-glow={profile?.glow === false ? "off" : "on"}
       style={{ "--accent": accent } as CSSProperties}
@@ -37,10 +40,10 @@ export async function MoviesShell({
         <header className="flex flex-wrap items-center justify-between gap-3">
           <Link href={backHref} className="term-button">
             <ArrowLeft className="h-3 w-3" aria-hidden="true" />
-            {backLabel}
+            <ThemeText hacker={backLabel} bunny={backHref === "/" ? "Home" : "Back"} />
           </Link>
           <p className="truncate font-mono text-[10px] tracking-[0.16em] text-[color:var(--term-muted)]">
-            {prompt}
+            <ThemeText hacker={prompt} bunny="🐾 movie burrow" />
           </p>
         </header>
 
@@ -52,7 +55,7 @@ export async function MoviesShell({
             <span aria-hidden="true" className="term-accent">
               $
             </span>
-            movies_&amp;_more
+            <ThemeText hacker="movies_&_more" bunny="🎬 Movies & more" />
           </h1>
         </div>
 

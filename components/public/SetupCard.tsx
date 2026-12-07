@@ -5,6 +5,7 @@ import { Monitor } from "lucide-react";
 import { safeImage } from "@/lib/image-source";
 import { parseSetup } from "@/lib/profile-format";
 import type { PublicProfile } from "@/lib/profile";
+import { ThemeText } from "@/components/public/ThemeText";
 
 export function SetupCard({ profile }: { profile: PublicProfile }) {
   const rows = parseSetup(profile.setupDetails);
@@ -25,9 +26,9 @@ export function SetupCard({ profile }: { profile: PublicProfile }) {
               <span aria-hidden="true" className="term-accent">
                 $
               </span>
-              my_setup
+              <ThemeText hacker="my_setup" bunny="🖥️ My setup" />
             </h2>
-            <p className="term-label mt-1">{"// daily_driver"}</p>
+            <p className="term-label mt-1"><ThemeText hacker="// daily_driver" bunny="where the bunny games" /></p>
           </div>
         </div>
       </div>

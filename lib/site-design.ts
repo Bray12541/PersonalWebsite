@@ -22,6 +22,10 @@ export const SECTIONS = [
 export type SectionId = (typeof SECTIONS)[number]["id"];
 const SECTION_IDS = SECTIONS.map((section) => section.id) as [SectionId, ...SectionId[]];
 
+/** Whole-site look: the dark blue bunny theme (default) or the green terminal. */
+export const THEMES = ["bunny", "hacker"] as const;
+export type ThemeId = (typeof THEMES)[number];
+
 export const BANNER_TINTS = ["terminal", "mono", "original"] as const;
 export const EFFECTS = ["rain", "scanlines", "sweep", "boot", "bannerDrift"] as const;
 export type EffectId = (typeof EFFECTS)[number];
@@ -54,6 +58,7 @@ export const customPanelSchema = z.object({
 export type CustomPanel = z.infer<typeof customPanelSchema>;
 
 export const siteDesignSchema = z.object({
+  theme: z.enum(THEMES).default("bunny"),
   /** Typed line under the name in the hero ("" hides it). */
   tagline: z.string().trim().max(80).default(""),
   /** Bar across the top of the page ("" hides it). */

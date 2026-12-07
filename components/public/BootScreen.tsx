@@ -7,7 +7,23 @@ import { BOOT_STORAGE_KEY, terminalUser } from "@/lib/boot";
 type BootScreenProps = {
   name: string;
   hasMusic: boolean;
+  /** Bunny theme: friendly wake-up lines instead of the hacker boot log. */
+  bunny?: boolean;
 };
+
+function bunnyLines(name: string, hasMusic: boolean) {
+  return [
+    `🐰 ${name}'s burrow`,
+    "[ OK ] waking up the bunnies",
+    "[ OK ] fluffing the pillows",
+    "[ OK ] tuning in the music",
+    "[ OK ] checking who's playing",
+    "[ OK ] opening the guestbook",
+    "[ OK ] hanging the moon",
+    ...(hasMusic ? ["[ OK ] warming up the speakers"] : []),
+    "welcome in. hop around!",
+  ];
+}
 
 const LINE_MS = 120;
 const EXIT_MS = 650;
@@ -33,8 +49,8 @@ function bootLines(name: string, hasMusic: boolean) {
  * then "press any key to connect". That key press or tap also counts as the
  * interaction browsers need before the background music may play.
  */
-export function BootScreen({ name, hasMusic }: BootScreenProps) {
-  const [lines] = useState(() => bootLines(name, hasMusic));
+export function BootScreen({ name, hasMusic, bunny = false }: BootScreenProps) {
+  const [lines] = useState(() => (bunny ? bunnyLines(name, hasMusic) : bootLines(name, hasMusic)));
   const [shown, setShown] = useState(0);
   const [phase, setPhase] = useState<"boot" | "exit" | "gone">("boot");
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -128,7 +144,7 @@ export function BootScreen({ name, hasMusic }: BootScreenProps) {
             >
               {line.startsWith("[ OK ]") ? (
                 <>
-                  <span className="boot-ok">[ OK ]</span>
+                  <span className="boot-ok">{bunny ? "🥕" : "[ OK ]"}</span>
                   {line.slice(6)}
                 </>
               ) : (
@@ -142,7 +158,13 @@ export function BootScreen({ name, hasMusic }: BootScreenProps) {
           <span style={{ width: `${percent}%` }} />
         </div>
         <p className="boot-percent" aria-hidden="true">
-          {ready ? "100% // link ready" : `${percent}% // booting`}
+          {bunny
+            ? ready
+              ? "100% · all awake"
+              : `${percent}% · waking up`
+            : ready
+              ? "100% // link ready"
+              : `${percent}% // booting`}
         </p>
 
         <button
@@ -152,9 +174,9 @@ export function BootScreen({ name, hasMusic }: BootScreenProps) {
           data-ready={ready ? "true" : "false"}
           onClick={connect}
         >
-          <span aria-hidden="true">&gt;</span>
-          <span className="boot-connect-key">press any key to connect</span>
-          <span className="boot-connect-tap">tap to connect</span>
+          <span aria-hidden="true">{bunny ? "🐇" : ">"}</span>
+          <span className="boot-connect-key">{bunny ? "press any key to hop in" : "press any key to connect"}</span>
+          <span className="boot-connect-tap">{bunny ? "tap to hop in" : "tap to connect"}</span>
           <span aria-hidden="true" className="terminal-caret" />
         </button>
       </div>

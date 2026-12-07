@@ -567,6 +567,8 @@ export function TerminalFx({ name }: TerminalFxProps) {
   // Headings decode from noise as they come into view.
   useEffect(() => {
     if (!booted || prefersReducedMotion()) return;
+    // The bunny theme keeps its headings readable: no hacker noise.
+    if (document.querySelector('.dashboard-shell[data-theme="hacker"]') === null) return;
     const cleanups: (() => void)[] = [];
     const timers: number[] = [];
     const firstPass = performance.now();

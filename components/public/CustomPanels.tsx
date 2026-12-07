@@ -38,7 +38,7 @@ export function CustomPanels({ panels }: { panels: CustomPanel[] }) {
                   </span>
                   {panel.title}
                 </h2>
-                <p className="term-label mt-1">{`// ${slug(panel.title)}`}</p>
+                <p className="term-label t-hacker mt-1">{`// ${slug(panel.title)}`}</p>
               </div>
             </div>
 

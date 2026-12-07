@@ -3,6 +3,7 @@ import { MessageSquarePlus, MessagesSquare } from "lucide-react";
 import { GuestbookForm } from "@/components/public/GuestbookForm";
 import { LikeButton } from "@/components/public/LikeButton";
 import { getGuestbookEntries } from "@/lib/profile";
+import { ThemeText } from "@/components/public/ThemeText";
 
 function timeAgo(ms: number) {
   const minutes = Math.floor(ms / 60_000);
@@ -36,9 +37,9 @@ export async function Guestbook() {
               <span aria-hidden="true" className="term-accent">
                 $
               </span>
-              guestbook
+              <ThemeText hacker="guestbook" bunny="💌 Guestbook" />
             </h2>
-            <p className="term-label mt-1">{"// say_hi"}</p>
+            <p className="term-label mt-1"><ThemeText hacker="// say_hi" bunny="say hi, leave a note!" /></p>
           </div>
         </div>
         <span className="font-mono text-[10px] text-[color:var(--term-muted)]">

@@ -3,6 +3,7 @@
 import { History } from "lucide-react";
 
 import { getRecentGames } from "@/lib/profile";
+import { SoftText, ThemeText } from "@/components/public/ThemeText";
 
 function timeAgo(ms: number) {
   const minutes = Math.floor(ms / 60_000);
@@ -47,12 +48,12 @@ export async function RecentGames() {
             <span aria-hidden="true" className="term-accent">
               $
             </span>
-            recently_played
+            <ThemeText hacker="recently_played" bunny="🕹️ Recently played" />
           </h2>
           <p className="term-label mt-1">
-            {weekMs >= 60_000
-              ? `// ${playTime(weekMs)}_this_week`
-              : "// last_30_days"}
+            <SoftText
+              text={weekMs >= 60_000 ? `// ${playTime(weekMs)}_this_week` : "// last_30_days"}
+            />
           </p>
         </div>
       </div>

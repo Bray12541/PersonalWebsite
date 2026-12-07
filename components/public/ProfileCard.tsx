@@ -16,6 +16,7 @@ import { SetupCard } from "@/components/public/SetupCard";
 import { StatusLog } from "@/components/public/StatusLog";
 import { TerminalBackdrop } from "@/components/public/TerminalBackdrop";
 import { TerminalFx } from "@/components/public/TerminalFx";
+import { ThemeText } from "@/components/public/ThemeText";
 import { ViewCounter } from "@/components/public/ViewCounter";
 import { BOOT_SCRIPT } from "@/lib/boot";
 import { parseInterests, parseLoads } from "@/lib/profile-format";
@@ -45,6 +46,7 @@ export function ProfileCard({ profile }: ProfileCardProps) {
     <div
       id="top"
       className="dashboard-shell relative isolate min-h-dvh overflow-x-clip"
+      data-theme={design.theme}
       data-background={background}
       data-glow={profile.glow ? "on" : "off"}
       data-fx-rain={fx("rain")}
@@ -60,6 +62,7 @@ export function ProfileCard({ profile }: ProfileCardProps) {
           <BootScreen
             name={profile.displayName}
             hasMusic={Boolean(profile.backgroundTrackUrl)}
+            bunny={design.theme === "bunny"}
           />
         </>
       ) : null}
@@ -68,7 +71,7 @@ export function ProfileCard({ profile }: ProfileCardProps) {
       {design.announcement ? (
         <div className="site-announcement relative z-[85] px-4 py-2 text-center font-mono text-[11px] tracking-[0.08em] sm:px-6">
           <span aria-hidden="true" className="term-accent">
-            !{" "}
+            <ThemeText hacker="! " bunny="🐰 " />
           </span>
           {design.announcementUrl ? (
             <a href={design.announcementUrl} className="underline-offset-4 hover:underline">

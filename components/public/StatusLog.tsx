@@ -1,6 +1,7 @@
 import { Rss, ScrollText } from "lucide-react";
 
 import { getRecentPosts } from "@/lib/profile";
+import { ThemeText } from "@/components/public/ThemeText";
 
 function stamp(date: Date, now: number) {
   const minutes = Math.floor((now - date.getTime()) / 60_000);
@@ -31,9 +32,9 @@ export async function StatusLog() {
               <span aria-hidden="true" className="term-accent">
                 $
               </span>
-              tail -f ~/log
+              <ThemeText hacker="tail -f ~/log" bunny="📝 Burrow log" />
             </h2>
-            <p className="term-label mt-1">{"// status_updates"}</p>
+            <p className="term-label mt-1"><ThemeText hacker="// status_updates" bunny="what's new" /></p>
           </div>
         </div>
         <a

@@ -58,6 +58,10 @@ export function TerminalBackdrop() {
           ))}
         </div>
         <div className="terminal-ambient" />
+        {/* Bunny theme: night sky, moon and a bunny hopping along the bottom. */}
+        <div className="bunny-sky" />
+        <div className="bunny-moon" />
+        <span className="bunny-hop">🐇</span>
       </div>
 
       <div

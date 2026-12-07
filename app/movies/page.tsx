@@ -15,6 +15,7 @@ import { WatchingBadge, WatchingSummary } from "@/components/public/WatchingNow"
 import { getMovieSuggestions, getPublicVideos, getSisVideos } from "@/lib/profile";
 import { sisMoviesConfigured, sisUnlocked } from "@/lib/sis-movies";
 import { formatDuration } from "@/lib/videos";
+import { ThemeText } from "@/components/public/ThemeText";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Movies & more" };
@@ -36,9 +37,9 @@ function Tabs({
   suggestions: number;
 }) {
   const tabs = [
-    { id: "watch", href: "/movies", label: "watch", count: String(videos) },
-    { id: "sis", href: "/movies?tab=sis", label: "sis_movies", count: sis === null ? "locked" : String(sis) },
-    { id: "suggest", href: "/movies?tab=suggestions", label: "suggestions", count: String(suggestions) },
+    { id: "watch", href: "/movies", label: "watch", bunny: "🎬 Watch", count: String(videos) },
+    { id: "sis", href: "/movies?tab=sis", label: "sis_movies", bunny: "Sis Movies", count: sis === null ? "locked" : String(sis) },
+    { id: "suggest", href: "/movies?tab=suggestions", label: "suggestions", bunny: "💡 Suggestions", count: String(suggestions) },
   ] as const;
 
   return (
@@ -50,14 +51,18 @@ function Tabs({
           aria-current={active === tab.id ? "page" : undefined}
           className="movies-tab"
         >
-          <span aria-hidden="true" className="term-accent">
+          <span aria-hidden="true" className="term-accent t-hacker">
             {active === tab.id ? ">" : "$"}
           </span>
           {tab.id === "sis" && tab.count === "locked" ? (
             <Lock className="h-3 w-3 text-[color:var(--term-muted)]" aria-hidden="true" />
           ) : null}
-          {tab.label}
-          {tab.count ? <span className="text-[color:var(--term-muted)]">[{tab.count}]</span> : null}
+          <ThemeText hacker={tab.label} bunny={tab.bunny} />
+          {tab.count ? (
+            <span className="text-[color:var(--term-muted)]">
+              <ThemeText hacker={`[${tab.count}]`} bunny={tab.count === "locked" ? "" : tab.count} />
+            </span>
+          ) : null}
         </Link>
       ))}
     </nav>
@@ -91,9 +96,9 @@ async function SuggestionsView() {
               <span aria-hidden="true" className="term-accent">
                 $
               </span>
-              suggest_something
+              <ThemeText hacker="suggest_something" bunny="💡 Suggest something" />
             </h2>
-            <p className="term-label mt-1">{"// what should be added next?"}</p>
+            <p className="term-label mt-1"><ThemeText hacker="// what should be added next?" bunny="what should be added next?" /></p>
           </div>
         </div>
         <div className="mt-4">
@@ -107,7 +112,7 @@ async function SuggestionsView() {
             <span aria-hidden="true" className="term-accent">
               $
             </span>
-            requested
+            <ThemeText hacker="requested" bunny="📋 Requested" />
           </h2>
           <span className="font-mono text-[10px] text-[color:var(--term-muted)]">
             +1 the ones you want
@@ -246,9 +251,9 @@ async function SisView({ videos }: { videos: ListedVideo[] | null }) {
               <span aria-hidden="true" className="term-accent">
                 $
               </span>
-              sudo ./sis_movies
+              <ThemeText hacker="sudo ./sis_movies" bunny="🔒 Sis Movies" />
             </h2>
-            <p className="term-label mt-1">{"// password required"}</p>
+            <p className="term-label mt-1"><ThemeText hacker="// password required" bunny="password required" /></p>
           </div>
         </div>
         {configured ? (
@@ -335,7 +340,7 @@ export default async function MoviesPage({ searchParams }: MoviesPageProps) {
         <div className="dashboard-card flex min-h-[260px] flex-col items-center justify-center p-8 text-center">
           <Film className="h-6 w-6 text-[var(--accent)]/30" strokeWidth={1.5} aria-hidden="true" />
           <p className="mt-3 font-mono text-[11px] text-[color:var(--term-muted)]">
-            no_videos_yet — check back soon, or{" "}
+            <ThemeText hacker="no_videos_yet" bunny="No movies yet" /> — check back soon, or{" "}
             <Link
               href="/movies?tab=suggestions"
               className="term-accent underline underline-offset-2"
