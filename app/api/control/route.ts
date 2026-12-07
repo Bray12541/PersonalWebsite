@@ -32,8 +32,6 @@ function notFound() {
 
 function revalidatePublic() {
   revalidatePath("/");
-  revalidatePath("/admin");
-  revalidatePath("/admin/guestbook");
   revalidatePath("/movies");
 }
 
@@ -159,7 +157,6 @@ export async function POST(request: Request) {
       });
       resetGameActivityCache();
       revalidatePublic();
-      revalidatePath("/admin/profile");
       return Response.json({ ok: true });
     }
 
@@ -232,7 +229,6 @@ export async function POST(request: Request) {
       };
       await db.profile.update({ where: { id: profile.id }, data });
       revalidatePublic();
-      revalidatePath("/admin/profile");
       revalidatePath("/opengraph-image");
       return Response.json({ ok: true });
     }

@@ -43,8 +43,6 @@ export async function moderateGuestbookEntryAction(formData: FormData) {
   }
 
   revalidatePath("/");
-  revalidatePath("/admin");
-  revalidatePath("/admin/guestbook");
 
   const params = new URLSearchParams({ done: action });
   if (action !== "delete") params.set("t", token);

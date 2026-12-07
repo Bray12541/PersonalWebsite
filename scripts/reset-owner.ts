@@ -50,7 +50,7 @@ async function main() {
       db.session.deleteMany({ where: { ownerId: owner.id } }),
     ]);
 
-    console.log(`Done. Sign in at /admin/login as ${email}. All sessions were signed out.`);
+    console.log(`Done. Owner login set to ${email}. All sessions were signed out.`);
   } finally {
     await db.$disconnect();
   }
