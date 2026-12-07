@@ -4,6 +4,7 @@ import * as ops from "@/lib/admin-ops";
 import { createConnectTicket } from "@/lib/connect-ticket";
 import { controlAuthorized } from "@/lib/control";
 import { appOrigin } from "@/lib/discord";
+import { watchLog } from "@/lib/watching";
 
 // Everything the old /admin pages did, for the Personal Control app. Same
 // guard as /api/control: this PC only, with the control key.
@@ -72,7 +73,9 @@ export async function POST(request: Request) {
     switch (input.action) {
       case "snapshot": {
         const snapshot = await ops.adminSnapshot();
-        return snapshot ? { ok: true, ...snapshot } : { ok: false, error: "No profile yet" };
+        return snapshot
+          ? { ok: true, ...snapshot, watchLog: watchLog() }
+          : { ok: false, error: "No profile yet" };
       }
       case "profile.save":
         return ops.saveProfile(input.profile);

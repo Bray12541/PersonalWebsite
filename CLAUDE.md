@@ -16,10 +16,16 @@ before finishing a change. Database work: `bun run db:migrate`, `bun run db:seed
   means: schema → migration → `lib/validation.ts` → server action → form.
 - `lib/profile.ts` and `lib/db.ts` are the only places that import the Prisma client
   for reads. They are server-only.
-- Server Actions live next to their route in `actions.ts` with `"use server"` at the
-  top. They must call `requireOwner()` from `lib/auth/session.ts` first, validate
-  with zod, scope writes by `ownerId`, then `revalidatePath` the affected routes.
-  The exceptions are `signGuestbookAction` in `app/actions.ts` (public by design;
+- The website has no admin pages and no owner login. The owner edits everything
+  in the Personal Control app (`deploy/control/`), which calls `/api/control`
+  and `/api/control/admin` (`lib/admin-ops.ts`: validate with zod, write to the
+  first profile, then `revalidatePath` the public routes). Both are guarded by
+  `controlAuthorized()` (`lib/control.ts`). Spotify and Discord are connected
+  through `/admin/<service>/start?ticket=…` (one-time ticket from the app,
+  `lib/connect-ticket.ts`); the callbacks keep their `/admin/...` paths because
+  the OAuth apps are registered with them.
+- Server Actions live next to their route in `actions.ts` with `"use server"` at
+  the top, and are all public by design: `signGuestbookAction` in `app/actions.ts` (public by design;
   honeypot, rate limits and a no-links rule) and `moderateGuestbookEntryAction` in
   `app/guestbook/moderate/[id]/actions.ts`, which is authorised by the per-entry
   token from the owner's Discord alert (`lib/guestbook-moderation.ts`, stored
@@ -29,11 +35,11 @@ before finishing a change. Database work: `bun run db:migrate`, `bun run db:seed
   `suggestMovieAction` (public) takes Movies & more suggestions with the
   guestbook's protections; repeating an open title becomes a +1 for it.
   `unlockSisMoviesAction` in `app/movies/actions.ts` (public) checks the Sis
-  Movies password (scrypt hash on `Profile`, set in Admin → Movies) with a
+  Movies password (scrypt hash on `Profile`, set in the app's Movies tab) with a
   per-visitor rate limit and sets an HMAC cookie (`lib/sis-movies.ts`).
   Videos with `sisOnly` never appear in public lists, the terminal or the
   Latest upload card; their page, stream, poster and likes require that
-  cookie. The admin's Movies page also shows a `WatchLog` (Who's watching):
+  cookie. The app's Visitors tab also shows the watch log (Who's watching):
   per-viewer IP, country, device, which video and where they stopped, fed by
   the `/movies/watching` heartbeat and kept in `lib/watching.ts`
   (`.data/watch-log.json`, 7 days); public code still only gets counts.
@@ -46,10 +52,9 @@ before finishing a change. Database work: `bun run db:migrate`, `bun run db:seed
   never SVG), get random
   names, and are served by `app/uploads/[name]/route.ts`.
 - `lib/videos.ts` is server-only and the only code that touches `VIDEO_DIR`
-  (Movies & more). Videos arrive in 16 MB chunks through the route handlers in
-  `app/admin/movies/upload/` (Cloudflare caps one request at 100 MB), which are
-  guarded by `guardUpload()` (same-origin check plus a real session) instead of
-  Server Actions. ffmpeg then keeps, remuxes or transcodes each file to a
+  (Movies & more). Videos arrive from the app in 16 MB chunks through
+  `app/api/control/upload/` (Cloudflare caps one request at 100 MB), guarded
+  like the rest of `/api/control`. ffmpeg then keeps, remuxes or transcodes each file to a
   browser-playable MP4/WebM in a single background queue; `instrumentation.ts`
   resumes conversions a restart interrupted. `/movies` and `/movies/[id]` are
   public and only serve videos that are visible and ready (Range streaming).
@@ -57,8 +62,7 @@ before finishing a change. Database work: `bun run db:migrate`, `bun run db:seed
   `lib/watching.ts` keeps only in-memory counts per video (hashed visitors,
   45-second window), and Sis Movies counts are only returned once unlocked.
   `/movies?tab=suggestions` lists visitor suggestions (`MovieSuggestion`:
-  open / added / declined, managed in Admin → Movies). The admin uploader
-  takes many files or whole folders and sends two at a time.
+  open / added / declined, managed in the app's Suggestions tab).
 - Split hosting (`deploy/MOVING.md`): with `MEDIA_URL` and `MEDIA_SECRET` set,
   the site runs on a host PC while the movie files stay on the owner's PC,
   which runs `deploy/media/media-server.mjs` (plain Node, no packages). The
@@ -80,11 +84,17 @@ before finishing a change. Database work: `bun run db:migrate`, `bun run db:seed
   and `lib/app-activity.ts` match it against the owner's lists and only pass
   on what matched. The hero's `$ tasklist` panel (`/api/apps`, icons from
   `/api/apps/icon/[name]`) shows only apps on the approved `trackedApps`
-  list (`lib/tracked-apps.ts`, edited in Admin → Profile): never window
+  list (`lib/tracked-apps.ts`, edited in the app's Profile tab): never window
   titles, paths or any other process. An empty list hides the panel.
 - `lib/control.ts` (server-only) guards `/api/control`, the private API for the
   Personal Control app (`deploy/control/`): loopback only, no Cloudflare
-  headers, and the key in `.data/control-token`.
+  headers, and the key in `.data/control-token`. Friends' copies of the app
+  never reach it directly: the app on the site's PC can run a hub
+  (`deploy/control/Hub.cs`, `Remote.cs`; 127.0.0.1:3100, published as
+  `control.<domain>` through the tunnel) that checks per-person access keys
+  (stored hashed, revocable, every change logged), forwards their requests to
+  `/api/control` and runs a fixed list of PC jobs. Never add a job that runs
+  typed commands or arbitrary files.
   The app's Customize tab edits the public page's look and layout
   (`Profile.design`, parsed by the client-safe `lib/site-design.ts`: tagline,
   top announcement, banner tint, effects off, hidden sections and up to 12
@@ -99,19 +109,18 @@ before finishing a change. Database work: `bun run db:migrate`, `bun run db:seed
 
 ## Authentication rules
 
-Never fake a session. Never trust a cookie without looking up the session row.
-`getSession()` is cached per request; `requireOwner()` redirects to `/admin/login`.
-Every admin page and every mutation needs its own guard even though the layout also
-guards. Session tokens are stored hashed; the raw token only exists in the cookie.
-Passwords use scrypt via `lib/auth/password.ts`. Do not log credentials.
+There is no web login. Every owner-only route or mutation must check
+`controlAuthorized()` first; don't add pages that edit content on the public
+site. Hub access keys and the control key are secrets: never log them. The
+Sis Movies password uses scrypt via `lib/auth/password.ts`.
 
 ## UI conventions
 
 - The public profile is a green-on-black terminal: mono type everywhere (JetBrains
   Mono), neon accent-driven lettering, code rain, scanlines and a CRT sweep, a
   window-frame hero (`$ whoami`, avatar, live gauges) and squared glass panels with
-  `$ about_me`-style prompts. The admin keeps the restrained near-black/violet shell
-  with Sora for display type and Inter for body.
+  `$ about_me`-style prompts. The owner's tools live in the Personal Control app,
+  not on the site.
 - Use `components/ui/button.tsx` (`buttonVariants` for links), `Field`,
   `SubmitButton` and `FormMessage`. Every mutation shows a pending state and inline
   server errors.
@@ -151,9 +160,9 @@ Passwords use scrypt via `lib/auth/password.ts`. Do not log credentials.
   detected automatically (Discord's detectable list plus the owner's own list) and
   play sessions are stored in `GameSession` by a background sampler started from
   `instrumentation.ts`. Guestbook messages are published immediately; the owner
-  hides or deletes them in the admin. Below the one-screen dashboard sit the photo wall (`PhotoGallery`, popover
+  hides or deletes them in the app. Below the one-screen dashboard sit the photo wall (`PhotoGallery`, popover
   lightbox, no JavaScript) and the status log (`StatusLog`, `Post` rows written
-  in Admin → Log, also served as RSS at `/feed.xml`); each appears once it has
+  in the app's Posts tab, also served as RSS at `/feed.xml`); each appears once it has
   content.
   The hero bar links to the public Movies & more page (`/movies`), and a
   Latest upload card appears once a video is ready. `/api/views` also records
@@ -168,7 +177,7 @@ Passwords use scrypt via `lib/auth/password.ts`. Do not log credentials.
 - Respect `prefers-reduced-motion`.
 - Do not add sound, autoplay media or heavy animation libraries without need.
   The one exception is the owner's background track (`backgroundTrackUrl`, an
-  uploaded MP3 set in the admin): it starts on the visitor's first interaction,
+  uploaded MP3 set in the app): it starts on the visitor's first interaction,
   fades in at low volume, and has a visible pause button remembered per device.
 - Motion is pure CSS in `app/globals.css` ("Living dashboard" and "Admin
   polish"). Entrance animations use `backwards` fill so hover transforms keep
@@ -176,6 +185,7 @@ Passwords use scrypt via `lib/auth/password.ts`. Do not log credentials.
 
 ## Adding public content
 
-A public field is complete only when it is editable in the admin. Update the profile
-schema, validation, `updateProfileAction`, the profile form (and preview if visual),
-and the public `ProfileCard` rendering in the same change.
+A public field is complete only when it is editable in the Personal Control app.
+Update the profile schema, validation, `lib/admin-ops.ts` (save and snapshot), the
+app's Profile tab (`deploy/control/AdminPages.cs`) and the public `ProfileCard`
+rendering in the same change.

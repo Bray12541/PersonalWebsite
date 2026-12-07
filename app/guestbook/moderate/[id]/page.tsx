@@ -72,7 +72,7 @@ export default async function ModerateGuestbookPage({
     return (
       <Notice title="link_invalid">
         This message was already deleted, or the link isn&apos;t valid. You can
-        still manage every message in the admin.
+        still manage every message in the Personal Control app.
       </Notice>
     );
   }

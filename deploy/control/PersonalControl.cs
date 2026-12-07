@@ -40,7 +40,9 @@ namespace PersonalControl
         static void Main(string[] args)
         {
             bool created;
-            using (var mutex = new Mutex(true, "PersonalControl.SingleInstance", out created))
+            // A --remote copy (connected to a hub) may run next to the normal one.
+            bool forceRemote = Array.IndexOf(args, "--remote") >= 0;
+            using (var mutex = new Mutex(true, forceRemote ? "PersonalControl.SingleInstance.Remote" : "PersonalControl.SingleInstance", out created))
             {
                 if (!created)
                 {
@@ -53,17 +55,22 @@ namespace PersonalControl
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
 
-                string repo = SiteInfo.FindRepo();
+                bool tray = Array.IndexOf(args, "--tray") >= 0;
+                string repo = forceRemote ? null : SiteInfo.FindRepo();
                 if (repo == null)
                 {
-                    MessageBox.Show(
-                        "Couldn't find the site folder. Keep PersonalControl.exe inside the site's deploy\\control folder.",
-                        "Personal Control", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    // Not on the site's PC: connect to its hub through the tunnel.
+                    var config = RemoteConfig.Load();
+                    if (config == null || Array.IndexOf(args, "--connect") >= 0)
+                    {
+                        config = ConnectDialog.Ask(config);
+                        if (config == null) return;
+                    }
+                    Application.Run(new MainForm(new SiteInfo(), config, tray));
                     return;
                 }
 
-                bool tray = Array.IndexOf(args, "--tray") >= 0;
-                Application.Run(new MainForm(new SiteInfo(repo), tray));
+                Application.Run(new MainForm(new SiteInfo(repo), null, tray));
             }
         }
     }
@@ -131,9 +138,16 @@ namespace PersonalControl
         public readonly string LogDir;
         public readonly int WebPort = 3000;
         public readonly int DbPort = 55432;
-        public readonly string PublicUrl;
+        public string PublicUrl;
         public readonly string VideoDir;
         public readonly string UploadDir;
+
+        /// Remote mode: no site folder on this PC; the hub reports the address.
+        public SiteInfo()
+        {
+            LogDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Personal");
+            Directory.CreateDirectory(LogDir);
+        }
 
         public SiteInfo(string repo)
         {
@@ -330,16 +344,21 @@ namespace PersonalControl
 
     // ----------------------------------------------------------- control API
 
-    /// Talks to the site's private /api/control route.
+    /// Talks to the site's private /api/control routes: directly on this PC,
+    /// or through the hub (Personal Control on the site's PC) in remote mode.
     class ControlApi
     {
         readonly SiteInfo site;
+        public RemoteConfig Remote;
         string token;
-        public string LastError;
+        [ThreadStatic] static string lastError;
+        public string LastError { get { return lastError; } set { lastError = value; } }
 
-        public ControlApi(SiteInfo site) { this.site = site; }
+        public ControlApi(SiteInfo site, RemoteConfig remote) { this.site = site; Remote = remote; }
 
-        string Token()
+        public bool IsRemote { get { return Remote != null; } }
+
+        public string Token()
         {
             if (token != null) return token;
             var file = Path.Combine(site.Repo, ".data", "control-token");
@@ -356,29 +375,43 @@ namespace PersonalControl
         }
 
         /// Body of the response, or null (with LastError set) on failure.
-        public string Request(string method, string body, int timeoutMs)
+        /// path is the site path ("/api/control/..."), or "/pc" for PC jobs.
+        public string Call(string method, string path, byte[] body, string contentType, int timeoutMs)
         {
+            var remote = Remote;
             try
             {
-                var request = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:" + site.WebPort + "/api/control");
+                var url = remote == null ? "http://127.0.0.1:" + site.WebPort + path : remote.HubUrl + "/hub" + path;
+                var request = (HttpWebRequest)WebRequest.Create(url);
                 request.Method = method;
-                request.Proxy = null;
+                if (remote == null) request.Proxy = null;
                 request.Timeout = timeoutMs;
                 request.ReadWriteTimeout = timeoutMs;
                 request.UserAgent = "PersonalControl/2.0";
-                request.Headers["Authorization"] = "Bearer " + Token();
+                request.AllowAutoRedirect = false;
+                if (remote == null) request.Headers["Authorization"] = "Bearer " + Token();
+                else remote.Apply(request);
                 if (body != null)
                 {
-                    var bytes = Encoding.UTF8.GetBytes(body);
-                    request.ContentType = "application/json";
-                    request.ContentLength = bytes.Length;
-                    using (var stream = request.GetRequestStream()) stream.Write(bytes, 0, bytes.Length);
+                    request.ContentType = contentType ?? "application/json";
+                    request.ContentLength = body.Length;
+                    request.AllowWriteStreamBuffering = false;
+                    using (var stream = request.GetRequestStream()) stream.Write(body, 0, body.Length);
                 }
                 using (var response = (HttpWebResponse)request.GetResponse())
-                using (var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
                 {
-                    LastError = null;
-                    return reader.ReadToEnd();
+                    if ((int)response.StatusCode >= 300)
+                    {
+                        LastError = remote != null
+                            ? "Cloudflare Access asked for a sign-in. Add the service token under Access → Change connection."
+                            : "Unexpected redirect from the site.";
+                        return null;
+                    }
+                    using (var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
+                    {
+                        LastError = null;
+                        return reader.ReadToEnd();
+                    }
                 }
             }
             catch (WebException error)
@@ -386,23 +419,36 @@ namespace PersonalControl
                 var response = error.Response as HttpWebResponse;
                 if (response != null)
                 {
-                    if (response.StatusCode == HttpStatusCode.NotFound)
+                    int code = (int)response.StatusCode;
+                    string text = "";
+                    try { using (var reader = new StreamReader(response.GetResponseStream())) text = reader.ReadToEnd(); } catch { }
+                    var parsed = Json.Parse(text);
+                    var message = parsed != null ? Json.Str(parsed, "error") : null;
+                    if (message != null) LastError = message;
+                    else if (code == 404 && remote == null)
                     {
                         token = null; // re-read the key next time
                         LastError = "The site doesn't have the control API yet. Rebuild the site.";
                     }
-                    else
-                    {
-                        string text = "";
-                        try { using (var reader = new StreamReader(response.GetResponseStream())) text = reader.ReadToEnd(); } catch { }
-                        var parsed = Json.Parse(text);
-                        LastError = (parsed != null ? Json.Str(parsed, "error") : null) ?? ("HTTP " + (int)response.StatusCode);
-                    }
+                    else if (code == 403 && remote != null) LastError = "Cloudflare Access blocked the request. Check the service token under Access → Change connection.";
+                    else if (remote != null && (code == 502 || code == 503 || code == 530)) LastError = "Can't reach the hub. Is Personal Control running on the site's PC with the hub on?";
+                    else LastError = "HTTP " + code;
                 }
                 else LastError = error.Message;
                 return null;
             }
             catch (Exception error) { LastError = error.Message; return null; }
+        }
+
+        Dictionary<string, object> PostJson(string path, Dictionary<string, object> payload, int timeoutMs)
+        {
+            var text = Call("POST", path, Encoding.UTF8.GetBytes(Json.Write(payload)), "application/json", timeoutMs);
+            return text == null ? null : Json.Parse(text);
+        }
+
+        public string Request(string method, string body, int timeoutMs)
+        {
+            return Call(method, "/api/control", body == null ? null : Encoding.UTF8.GetBytes(body), "application/json", timeoutMs);
         }
 
         public Dictionary<string, object> Snapshot()
@@ -411,11 +457,13 @@ namespace PersonalControl
             return text == null ? null : Json.Parse(text);
         }
 
-        public Dictionary<string, object> Post(Dictionary<string, object> payload)
-        {
-            var text = Request("POST", Json.Write(payload), 30000);
-            return text == null ? null : Json.Parse(text);
-        }
+        public Dictionary<string, object> Post(Dictionary<string, object> payload) { return PostJson("/api/control", payload, 30000); }
+
+        /// Profile, links, photos, posts, guestbook, movies, pages (/api/control/admin).
+        public Dictionary<string, object> Admin(Dictionary<string, object> payload, int timeoutMs) { return PostJson("/api/control/admin", payload, timeoutMs); }
+
+        /// A PC job on the site's PC, through the hub (remote mode only).
+        public Dictionary<string, object> Hub(Dictionary<string, object> payload, int timeoutMs) { return PostJson("/pc", payload, timeoutMs); }
     }
 
     // -------------------------------------------------------------- settings
@@ -547,7 +595,7 @@ namespace PersonalControl
 
     // ------------------------------------------------------------- main form
 
-    class MainForm : Form
+    partial class MainForm : Form
     {
         const int ContentWidth = 740;
         const int HotkeyId = 1;
@@ -566,13 +614,12 @@ namespace PersonalControl
         readonly List<Button> actionButtons = new List<Button>();
         readonly System.Windows.Forms.Timer statusTimer, dataTimer, minuteTimer;
 
-        Label headline, nowShowing, uptimeText, diskText, heldHeader, moviesHeader, recapText, liveSpotify, liveGame, livePresence, customStatusNow, apiNotice;
+        Label headline, nowShowing, uptimeText, diskText, recapText, liveSpotify, liveGame, livePresence, customStatusNow, apiNotice;
         TextBox log, customStatusBox, maintenanceMessage, gameTitleBox, webhookBox, logView;
         CheckBox keepRunning, startWithWindows, appAtLogin, hotkeyCheck, pauseGames, hideSpotify, maintenance, pauseQueue,
             notifyGuestbook, notifyTraffic, notifyRecap, nightlyBackup, includeUploads, errorsOnly;
         ComboBox statusDuration, gamePicker, recapHour, logSource;
         NumericUpDown trafficThreshold;
-        Panel heldList, movieList;
         ListBox backupList;
         UptimeChart uptimeChart;
         BarList countryChart;
@@ -590,7 +637,6 @@ namespace PersonalControl
         bool alertSent;
         string troubleReason;
         Dictionary<string, object> snapshot;
-        string heldSignature, movieSignature;
         string pendingBalloonTab;
         DateTime lastTrafficToast = DateTime.MinValue, lastDiskWarning = DateTime.MinValue;
         Color accent = Ui.Green;
@@ -601,73 +647,89 @@ namespace PersonalControl
         string UptimeFile { get { return Path.Combine(site.LogDir, "uptime.csv"); } }
         string EventsFile { get { return Path.Combine(site.LogDir, "events.csv"); } }
 
-        public MainForm(SiteInfo site, bool startInTray)
+        readonly bool remote;         // connected to another PC's hub
+
+        public MainForm(SiteInfo site, RemoteConfig remoteConfig, bool startInTray)
         {
             this.site = site;
             this.startInTray = startInTray;
-            api = new ControlApi(site);
-            settings = new AppSettings(Path.Combine(site.LogDir, "control.ini"));
+            remote = remoteConfig != null;
+            api = new ControlApi(site, remoteConfig);
+            settings = new AppSettings(Path.Combine(site.LogDir, remote ? "control-remote.ini" : "control.ini"));
+            if (!remote)
+            {
+                keys = new KeyStore(Path.Combine(site.LogDir, "access-keys.json"));
+                activity = new ActivityLog(Path.Combine(site.LogDir, "activity.log"));
+            }
 
-            Text = "Personal Control";
+            Text = remote ? "Personal Control (remote)" : "Personal Control";
             BackColor = Ui.Back;
             ForeColor = Ui.Text;
             Font = Ui.Body;
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(780, 770);
+            ClientSize = new Size(950, 740);
             try { Icon = Icon.ExtractAssociatedIcon(ExePath); } catch { }
 
             // Header
             Controls.Add(new Label { Text = "Personal Control", Font = Ui.Title, ForeColor = Ui.Text, AutoSize = true, Location = new Point(20, 14) });
             headline = new Label { Text = "Checking…", ForeColor = Ui.Muted, AutoSize = true, Location = new Point(22, 48) };
             Controls.Add(headline);
-            nowShowing = new Label { Text = "", ForeColor = Ui.Muted, Font = Ui.Small, AutoSize = false, AutoEllipsis = true, Size = new Size(740, 18), Location = new Point(22, 72) };
+            nowShowing = new Label { Text = "", ForeColor = Ui.Muted, Font = Ui.Small, AutoSize = false, AutoEllipsis = true, Size = new Size(910, 18), Location = new Point(22, 72) };
             Controls.Add(nowShowing);
 
-            // Tabs
-            string[] tabs = { "Status", "Visitors", "Guestbook", "Live", "Movies", "Customize", "Backups", "Logs", "Settings" };
-            int x = 20;
+            // Sidebar
+            string[] tabs = { "Status", "Visitors", "Profile", "Links", "Photos", "Posts", "Guestbook", "Movies", "Suggestions", "Live", "Customize", "Backups", "Logs", "Access", "Settings" };
+            int ty = 100;
             foreach (var name in tabs)
             {
                 var tabName = name;
                 var button = new Button
                 {
-                    Text = name, Location = new Point(x, 100), Size = new Size(79, 30), FlatStyle = FlatStyle.Flat,
+                    Text = name, Location = new Point(14, ty), Size = new Size(146, 34), FlatStyle = FlatStyle.Flat,
                     BackColor = Ui.Panel, ForeColor = Ui.Muted, Cursor = Cursors.Hand, TabStop = false,
+                    TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(8, 0, 0, 0),
                 };
                 button.FlatAppearance.BorderColor = Ui.Line;
                 button.Click += delegate { SelectTab(tabName); };
                 Controls.Add(button);
                 tabButtons[name] = button;
-                x += 83;
+                ty += 39;
 
-                var page = new Panel { Location = new Point(0, 140), Size = new Size(780, 630), BackColor = Ui.Back, Visible = false };
+                var page = new Panel { Location = new Point(170, 100), Size = new Size(780, 630), BackColor = Ui.Back, Visible = false };
                 Controls.Add(page);
                 pages[name] = page;
             }
+            if (ty > 730) ClientSize = new Size(950, ty + 10);
 
             BuildStatusPage(pages["Status"]);
             BuildVisitorsPage(pages["Visitors"]);
+            BuildProfilePage(pages["Profile"]);
+            BuildLinksPage(pages["Links"]);
+            BuildPhotosPage(pages["Photos"]);
+            BuildPostsPage(pages["Posts"]);
             BuildGuestbookPage(pages["Guestbook"]);
-            BuildLivePage(pages["Live"]);
             BuildMoviesPage(pages["Movies"]);
+            BuildSuggestionsPage(pages["Suggestions"]);
+            BuildLivePage(pages["Live"]);
             BuildCustomizePage(pages["Customize"]);
             BuildBackupsPage(pages["Backups"]);
             BuildLogsPage(pages["Logs"]);
+            BuildAccessPage(pages["Access"]);
             BuildSettingsPage(pages["Settings"]);
             SelectTab("Status");
 
             // Tray icon
             var menu = new ContextMenuStrip();
             menu.Items.Add("Open Personal Control", null, delegate { ShowWindow(); });
-            menu.Items.Add("Open site", null, delegate { Open(site.PublicUrl ?? ("http://localhost:" + site.WebPort)); });
+            menu.Items.Add("Open site", null, delegate { OpenSite(""); });
             menu.Items.Add("Guestbook inbox", null, delegate { ShowWindow(); SelectTab("Guestbook"); });
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Start site", null, delegate { RunInBackground("Starting the site", StartSite); });
-            menu.Items.Add("Stop site", null, delegate { RunInBackground("Stopping the site", StopSite); });
-            menu.Items.Add("Restart site", null, delegate { RunInBackground("Restarting the site", delegate { StopSite(); StartSite(); }); });
-            menu.Items.Add("Back up now", null, delegate { BackupNow(); });
+            menu.Items.Add("Start site", null, delegate { Pc("start", null, null); });
+            menu.Items.Add("Stop site", null, delegate { Pc("stop", null, null); });
+            menu.Items.Add("Restart site", null, delegate { Pc("restart", null, null); });
+            menu.Items.Add("Back up now", null, delegate { Pc("backup.now", null, null); });
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Exit (site keeps running)", null, delegate { reallyExit = true; Close(); });
             tray = new NotifyIcon { Icon = TrayIcon(Ui.Amber), Text = "Personal Control", Visible = true, ContextMenuStrip = menu };
@@ -679,7 +741,7 @@ namespace PersonalControl
             };
 
             LoadSettings();
-            TrimHistory();
+            if (!remote) TrimHistory();
 
             statusTimer = new System.Windows.Forms.Timer { Interval = 5000 };
             statusTimer.Tick += delegate { CheckStatus(); };
@@ -691,10 +753,18 @@ namespace PersonalControl
             minuteTimer.Tick += delegate { EveryMinute(); };
             minuteTimer.Start();
 
-            Log("Site folder: " + site.Repo);
+            if (remote) Log("Connected to " + remoteConfig.HubUrl + ".");
+            else
+            {
+                Log("Site folder: " + site.Repo);
+                StartHub();
+            }
             CheckStatus();
-            UpdateUptimeView();
-            CheckDisks(false);
+            if (!remote)
+            {
+                UpdateUptimeView();
+                CheckDisks(false);
+            }
             RefreshBackupList();
         }
 
@@ -702,7 +772,7 @@ namespace PersonalControl
 
         Label AddLabel(Control parent, string text, int x, int y, Color color, Font font)
         {
-            var label = new Label { Text = text, ForeColor = color, Font = font ?? Ui.Body, AutoSize = true, Location = new Point(x, y), BackColor = Color.Transparent };
+            var label = new Label { Text = text, ForeColor = color, Font = font ?? Ui.Body, AutoSize = true, Location = new Point(x, y), BackColor = Color.Transparent, UseMnemonic = false };
             parent.Controls.Add(label);
             return label;
         }
@@ -735,7 +805,7 @@ namespace PersonalControl
 
         CheckBox AddCheck(Control parent, string text, int x, int y, EventHandler onChange)
         {
-            var check = new CheckBox { Text = text, ForeColor = Ui.Text, AutoSize = true, Location = new Point(x, y), FlatStyle = FlatStyle.Flat, BackColor = Color.Transparent };
+            var check = new CheckBox { Text = text, ForeColor = Ui.Text, AutoSize = true, Location = new Point(x, y), FlatStyle = FlatStyle.Standard, BackColor = Color.Transparent };
             check.CheckedChanged += delegate (object s, EventArgs e) { if (!settingUp) onChange(s, e); };
             parent.Controls.Add(check);
             return check;
@@ -791,6 +861,7 @@ namespace PersonalControl
             if (name == "Live" && gamePicker.Items.Count == 0) LoadRunningApps();
             if (name == "Backups") RefreshBackupList();
             if (name == "Customize" && !designLoaded) LoadDesign();
+            OnTabSelected(name);
         }
 
         // ------------------------------------------------------------ Status
@@ -798,25 +869,28 @@ namespace PersonalControl
         void BuildStatusPage(Panel page)
         {
             var status = AddCard(page, 20, 0, ContentWidth, 164, null);
-            AddStatusRow(status, 0, "web", "Website", "Next.js on 127.0.0.1:" + site.WebPort);
+            AddStatusRow(status, 0, "web", "Website", remote ? "Next.js on the site's PC" : "Next.js on 127.0.0.1:" + site.WebPort);
             AddStatusRow(status, 1, "db", "Database", "PostgreSQL on port " + site.DbPort);
             AddStatusRow(status, 2, "tunnel", "Tunnel", "Cloudflare Tunnel service");
-            AddStatusRow(status, 3, "public", "Public", site.PublicUrl ?? "APP_URL is not set in .env");
+            AddStatusRow(status, 3, "public", "Public", remote ? "The site's public address" : site.PublicUrl ?? "APP_URL is not set in .env");
 
             int x = 20;
-            actionButtons.Add(AddButton(page, "Start", x, 176, 100, delegate { RunInBackground("Starting the site", StartSite); }, false)); x += 106;
-            actionButtons.Add(AddButton(page, "Stop", x, 176, 100, delegate { RunInBackground("Stopping the site", StopSite); }, false)); x += 106;
-            actionButtons.Add(AddButton(page, "Restart", x, 176, 100, delegate { RunInBackground("Restarting the site", delegate { StopSite(); StartSite(); }); }, false)); x += 106;
+            actionButtons.Add(AddButton(page, "Start", x, 176, 100, delegate { Pc("start", null, null); }, false)); x += 106;
+            actionButtons.Add(AddButton(page, "Stop", x, 176, 100, delegate { Pc("stop", null, null); }, false)); x += 106;
+            actionButtons.Add(AddButton(page, "Restart", x, 176, 100, delegate { Pc("restart", null, null); }, false)); x += 106;
             actionButtons.Add(AddButton(page, "Rebuild + restart", x, 176, 200, Rebuild, true)); x += 206;
             actionButtons.Add(AddButton(page, "Update from git", x, 176, 216, UpdateFromGit, true));
 
             x = 20;
-            AddSmallButton(page, "Open site", x, 218, 116, delegate { Open(site.PublicUrl ?? ("http://localhost:" + site.WebPort)); }); x += 125;
-            AddSmallButton(page, "Open admin", x, 218, 116, delegate { Open("http://localhost:" + site.WebPort + "/admin"); }); x += 125;
+            AddSmallButton(page, "Open site", x, 218, 116, delegate { OpenSite(""); }); x += 125;
             AddSmallButton(page, "Restart tunnel", x, 218, 116, delegate { RestartTunnel(); }); x += 125;
             AddSmallButton(page, "Check DNS", x, 218, 116, delegate { CheckDns(); }); x += 125;
-            AddSmallButton(page, "Videos folder", x, 218, 116, delegate { Open(site.VideoDir); }); x += 125;
-            AddSmallButton(page, "Site folder", x, 218, 116, delegate { Open(site.Repo); });
+            AddSmallButton(page, "Check disks", x, 218, 116, delegate { CheckDisksAnywhere(); }); x += 125;
+            if (!remote)
+            {
+                AddSmallButton(page, "Videos folder", x, 218, 116, delegate { Open(site.VideoDir); }); x += 125;
+                AddSmallButton(page, "Site folder", x, 218, 116, delegate { Open(site.Repo); });
+            }
 
             var uptime = AddCard(page, 20, 256, ContentWidth, 112, "Uptime, last 24 hours (each bar is 15 minutes)");
             uptimeChart = new UptimeChart { Location = new Point(12, 32), Size = new Size(ContentWidth - 24, 26), BackColor = Ui.Panel };
@@ -866,74 +940,17 @@ namespace PersonalControl
                 tiles[names[i, 0]] = AddLabel(card, "–", 10, 28, Ui.Text, Ui.Big);
             }
 
-            var countries = AddCard(page, 20, 172, ContentWidth, 330, "Visitors by country, last 7 days (from Cloudflare; only recorded from this version on)");
-            countryChart = new BarList { Location = new Point(12, 34), Size = new Size(ContentWidth - 24, 288), BackColor = Ui.Panel, Empty = "No countries recorded yet. Cloudflare adds the visitor's country to each request through the tunnel." };
+            var countries = AddCard(page, 20, 172, ContentWidth, 156, "Visitors by country, last 7 days (from Cloudflare)");
+            countryChart = new BarList { Location = new Point(12, 34), Size = new Size(ContentWidth - 24, 116), BackColor = Ui.Panel, Empty = "No countries recorded yet. Cloudflare adds the visitor's country to each request through the tunnel." };
             countries.Controls.Add(countryChart);
+
+            var watching = AddCard(page, 20, 336, ContentWidth, 170, "Who's watching Movies & more (last 7 days, live first)");
+            watchList = AddList(watching, 12, 30, ContentWidth - 24, 130, "Video:200", "Where:120", "Device:110", "Stopped at:90", "IP:110", "Last seen:100");
 
             var recap = AddCard(page, 20, 514, ContentWidth, 100, "Today so far");
             recapText = AddLabel(recap, "Waiting for the site…", 12, 32, Ui.Text, Ui.Body);
             recapText.MaximumSize = new Size(ContentWidth - 180, 0);
             AddButton(recap, "Show as notification", ContentWidth - 172, 30, 160, delegate { ShowRecap(true); }, false);
-        }
-
-        // --------------------------------------------------------- Guestbook
-
-        void BuildGuestbookPage(Panel page)
-        {
-            heldHeader = AddLabel(page, "Held for review", 20, 4, Ui.Text, Ui.Bold);
-            AddSmallButton(page, "Open admin guestbook", ContentWidth - 140, 0, 160, delegate { Open("http://localhost:" + site.WebPort + "/admin/guestbook"); });
-            heldList = new Panel { Location = new Point(20, 36), Size = new Size(ContentWidth, 580), AutoScroll = true, BackColor = Ui.Back };
-            page.Controls.Add(heldList);
-            AddLabel(heldList, "Waiting for the site…", 0, 0, Ui.Muted, Ui.Body);
-        }
-
-        void RenderHeld(object[] held)
-        {
-            var signature = string.Join(",", held.Select(h => Json.Str(h as Dictionary<string, object>, "id")).ToArray());
-            heldHeader.Text = held.Length == 0 ? "Nothing waiting for review" : held.Length + " held for review";
-            if (signature == heldSignature) return;
-            heldSignature = signature;
-
-            heldList.SuspendLayout();
-            heldList.Controls.Clear();
-            if (held.Length == 0)
-                AddLabel(heldList, "Clean messages are published straight away. Anything the filter flags shows up here.", 0, 0, Ui.Muted, Ui.Body);
-
-            int y = 0;
-            foreach (var item in held)
-            {
-                var entry = item as Dictionary<string, object>;
-                if (entry == null) continue;
-                var id = Json.Str(entry, "id");
-                var name = Json.Str(entry, "name");
-
-                var card = AddCard(heldList, 0, y, ContentWidth - 22, 100, null);
-                AddLabel(card, name, 12, 10, Ui.Text, Ui.Bold);
-                DateTime when;
-                if (DateTime.TryParse(Json.Str(entry, "createdAt"), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out when))
-                    AddLabel(card, when.ToLocalTime().ToString("MMM d, h:mm tt"), ContentWidth - 170, 12, Ui.Muted, Ui.Small);
-                var message = AddLabel(card, Json.Str(entry, "message"), 12, 36, Color.FromArgb(200, 196, 214), Ui.Body);
-                message.MaximumSize = new Size(ContentWidth - 60, 0);
-                message.UseMnemonic = false;
-                int bottom = message.Top + message.PreferredHeight + 6;
-                var reason = Json.Str(entry, "heldReason");
-                if (!string.IsNullOrEmpty(reason)) { AddLabel(card, "Held: " + reason, 12, bottom, Ui.Amber, Ui.Small); bottom += 20; }
-                AddSmallButton(card, "Approve", 12, bottom + 4, 90, delegate { GuestbookAction("guestbook.approve", id, name); });
-                AddSmallButton(card, "Delete", 110, bottom + 4, 90, delegate
-                {
-                    if (MessageBox.Show("Delete the message from " + name + "? This cannot be undone.", "Delete message", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) == DialogResult.OK)
-                        GuestbookAction("guestbook.delete", id, name);
-                });
-                card.Height = bottom + 40;
-                y += card.Height + 8;
-            }
-            heldList.ResumeLayout();
-        }
-
-        void GuestbookAction(string action, string id, string name)
-        {
-            PostInBackground(new Dictionary<string, object> { { "action", action }, { "id", id } },
-                (action == "guestbook.approve" ? "Published" : "Deleted") + " the message from " + name + ".");
         }
 
         // -------------------------------------------------------------- Live
@@ -961,7 +978,7 @@ namespace PersonalControl
             customStatusNow = AddLabel(overrides, "", 12, 140, Ui.Muted, Ui.Small);
 
             var maint = AddCard(page, 20, 284, ContentWidth, 116, "Maintenance mode");
-            maintenance = AddCheck(maint, "Show a maintenance notice instead of the public pages (the admin keeps working)", 12, 30, delegate
+            maintenance = AddCheck(maint, "Show a maintenance notice instead of the public pages (this app keeps working)", 12, 30, delegate
             {
                 PostSettings(new Dictionary<string, object> { { "maintenance", maintenance.Checked }, { "maintenanceMessage", maintenanceMessage.Text.Trim() } },
                     maintenance.Checked ? "Maintenance mode on: visitors see the notice." : "Maintenance mode off: the site is public again.");
@@ -996,33 +1013,16 @@ namespace PersonalControl
             public override string ToString() { return Exe + "  —  " + Title; }
         }
 
+        /// Apps with a window on the site's PC (where games are detected).
         void LoadRunningApps()
         {
-            var skip = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            Action<IEnumerable<Dictionary<string, object>>> fill = delegate (IEnumerable<Dictionary<string, object>> apps)
             {
-                "explorer", "personalcontrol", "applicationframehost", "systemsettings", "textinputhost", "shellexperiencehost",
-                "searchhost", "startmenuexperiencehost", "lockapp", "claude",
+                gamePicker.Items.Clear();
+                foreach (var app in apps) gamePicker.Items.Add(new AppChoice { Exe = Json.Str(app, "exe"), Title = Json.Str(app, "title") });
             };
-            var choices = new List<AppChoice>();
-            foreach (var process in Process.GetProcesses())
-            {
-                try
-                {
-                    if (process.MainWindowHandle == IntPtr.Zero || skip.Contains(process.ProcessName)) continue;
-                    var title = process.MainWindowTitle;
-                    if (string.IsNullOrWhiteSpace(title)) continue;
-                    string description = null;
-                    try { description = process.MainModule.FileVersionInfo.FileDescription; } catch { }
-                    var exe = process.ProcessName + ".exe";
-                    if (choices.Any(c => c.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase))) continue;
-                    var clean = (string.IsNullOrWhiteSpace(description) ? title : description).Replace("|", "/").Trim();
-                    choices.Add(new AppChoice { Exe = exe.ToLowerInvariant(), Title = clean.Length > 80 ? clean.Substring(0, 80) : clean });
-                }
-                catch { }
-                finally { process.Dispose(); }
-            }
-            gamePicker.Items.Clear();
-            foreach (var choice in choices.OrderBy(c => c.Exe)) gamePicker.Items.Add(choice);
+            if (remote) Pc("apps", null, delegate (Dictionary<string, object> result) { fill(Json.Arr(result, "apps").OfType<Dictionary<string, object>>()); });
+            else fill(RunningApps());
         }
 
         void AddGame()
@@ -1059,71 +1059,6 @@ namespace PersonalControl
             PostInBackground(new Dictionary<string, object> { { "action", "settings.update" }, { "patch", patch } }, done);
         }
 
-        // ------------------------------------------------------------ Movies
-
-        void BuildMoviesPage(Panel page)
-        {
-            pauseQueue = AddCheck(page, "Pause the conversion queue (a running conversion finishes; nothing new starts)", 20, 2, delegate
-            {
-                PostSettings(new Dictionary<string, object> { { "videoQueuePaused", pauseQueue.Checked } },
-                    pauseQueue.Checked ? "Video queue paused." : "Video queue resumed.");
-            });
-            moviesHeader = AddLabel(page, "", 20, 30, Ui.Muted, Ui.Small);
-            AddSmallButton(page, "Open Movies admin", ContentWidth - 140, 26, 160, delegate { Open("http://localhost:" + site.WebPort + "/admin/movies"); });
-            movieList = new Panel { Location = new Point(20, 60), Size = new Size(ContentWidth, 556), AutoScroll = true, BackColor = Ui.Back };
-            page.Controls.Add(movieList);
-        }
-
-        void RenderMovies(object[] videos, Dictionary<string, object> queue)
-        {
-            moviesHeader.Text = Json.Num(queue, "converting") + " converting · " + Json.Num(queue, "waiting") + " waiting" + (Json.Bool(queue, "paused") ? " · paused" : "");
-            var signature = string.Join(";", videos.Select(v =>
-            {
-                var d = v as Dictionary<string, object>;
-                return Json.Str(d, "id") + Json.Str(d, "status") + Json.Num(d, "progress") + Json.Bool(d, "converting") + Json.Bool(d, "waiting");
-            }).ToArray());
-            if (signature == movieSignature) return;
-            movieSignature = signature;
-
-            movieList.SuspendLayout();
-            movieList.Controls.Clear();
-            if (videos.Length == 0) AddLabel(movieList, "Nothing uploading or converting. Failed conversions from the last day show up here too.", 0, 0, Ui.Muted, Ui.Body);
-            int y = 0;
-            foreach (var item in videos)
-            {
-                var video = item as Dictionary<string, object>;
-                if (video == null) continue;
-                var id = Json.Str(video, "id");
-                var title = Json.Str(video, "title");
-                var status = Json.Str(video, "status");
-                var progress = (int)Json.Num(video, "progress");
-                bool converting = Json.Bool(video, "converting"), waiting = Json.Bool(video, "waiting");
-
-                var card = AddCard(movieList, 0, y, ContentWidth - 22, 78, null);
-                var name = AddLabel(card, title, 12, 10, Ui.Text, Ui.Bold);
-                name.UseMnemonic = false;
-                string state = converting ? "Converting · " + progress + "%" : waiting ? "Waiting in the queue" : status == "failed" ? "Failed: " + Json.Str(video, "error") : status == "uploading" ? "Uploading" : status == "queued" ? "Queued" : status;
-                var stateLabel = AddLabel(card, state, 12, 34, status == "failed" ? Ui.Red : Ui.Muted, Ui.Small);
-                stateLabel.MaximumSize = new Size(ContentWidth - 160, 0);
-                if (converting)
-                {
-                    var bar = new Panel { Location = new Point(12, 56), Size = new Size(ContentWidth - 160, 6), BackColor = Ui.Line };
-                    bar.Controls.Add(new Panel { Location = new Point(0, 0), Size = new Size((ContentWidth - 160) * Math.Max(0, Math.Min(100, progress)) / 100, 6), BackColor = Ui.Violet });
-                    card.Controls.Add(bar);
-                }
-                if (converting || waiting)
-                {
-                    AddSmallButton(card, "Cancel", ContentWidth - 120, 24, 90, delegate
-                    {
-                        if (MessageBox.Show("Cancel converting \"" + title + "\"? It is marked failed; delete or re-upload it in the admin.", "Cancel conversion", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK)
-                            PostInBackground(new Dictionary<string, object> { { "action", "videos.cancel" }, { "id", id } }, "Cancelled \"" + title + "\".");
-                    });
-                }
-                y += card.Height + 8;
-            }
-            movieList.ResumeLayout();
-        }
-
         // ----------------------------------------------------------- Backups
 
         void BuildBackupsPage(Panel page)
@@ -1145,19 +1080,41 @@ namespace PersonalControl
             page.Controls.Add(backupList);
         }
 
+        FileInfo[] BackupFiles()
+        {
+            if (!Directory.Exists(BackupDir)) return new FileInfo[0];
+            return new DirectoryInfo(BackupDir).GetFiles("personal-backup-*.zip").OrderByDescending(f => f.LastWriteTime).ToArray();
+        }
+
+        static string BackupLine(string when, long size, string name)
+        {
+            return when + "   " + (size / 1024.0 / 1024.0).ToString("0.0") + " MB   " + name;
+        }
+
         void RefreshBackupList()
         {
             if (InvokeRequired) { BeginInvoke(new Action(RefreshBackupList)); return; }
+            if (remote)
+            {
+                Pc("backup.list", null, delegate (Dictionary<string, object> result)
+                {
+                    backupList.Items.Clear();
+                    foreach (var item in Json.Arr(result, "backups").OfType<Dictionary<string, object>>())
+                        backupList.Items.Add(BackupLine(Json.Str(item, "when"), Json.Num(item, "size"), Json.Str(item, "name")));
+                    if (backupList.Items.Count == 0) backupList.Items.Add("No backups yet.");
+                });
+                return;
+            }
             backupList.Items.Clear();
-            if (!Directory.Exists(BackupDir)) { backupList.Items.Add("No backups yet."); return; }
-            var files = new DirectoryInfo(BackupDir).GetFiles("personal-backup-*.zip").OrderByDescending(f => f.LastWriteTime).ToArray();
+            var files = BackupFiles();
             if (files.Length == 0) backupList.Items.Add("No backups yet.");
             foreach (var file in files)
-                backupList.Items.Add(file.LastWriteTime.ToString("yyyy-MM-dd HH:mm") + "   " + (file.Length / 1024.0 / 1024.0).ToString("0.0") + " MB   " + file.Name);
+                backupList.Items.Add(BackupLine(file.LastWriteTime.ToString("yyyy-MM-dd HH:mm"), file.Length, file.Name));
         }
 
         void BackupNow()
         {
+            if (remote) { Pc("backup.now", null, delegate { RefreshBackupList(); }); return; }
             if (backingUp) { Log("A backup is already running."); return; }
             ThreadPool.QueueUserWorkItem(delegate
             {
@@ -1223,6 +1180,16 @@ namespace PersonalControl
 
         void Restore()
         {
+            if (remote)
+            {
+                var line = backupList.SelectedItem as string;
+                var match = line == null ? null : Regex.Match(line, @"(personal-backup-[\w-]+\.zip)$");
+                if (match == null || !match.Success) { MessageBox.Show(this, "Select one of the saved backups in the list first.", "Restore"); return; }
+                var name = match.Groups[1].Value;
+                if (!Confirm("Restore " + name + " on the site's PC?\n\nThis REPLACES everything in the database (profile, links, guestbook, games, likes, visits, video entries) with the backup and restores its uploaded files. A backup of the current data is saved first.", "Restore from backup")) return;
+                Pc("backup.restore", new Dictionary<string, object> { { "name", name } }, null);
+                return;
+            }
             string file;
             using (var dialog = new OpenFileDialog { Filter = "Personal backups (*.zip)|*.zip", InitialDirectory = Directory.Exists(BackupDir) ? BackupDir : site.LogDir, Title = "Restore from backup" })
             {
@@ -1230,11 +1197,14 @@ namespace PersonalControl
                 file = dialog.FileName;
             }
             var answer = MessageBox.Show(
-                "Restore " + Path.GetFileName(file) + "?\n\nThis REPLACES everything in the database (profile, links, guestbook, games, likes, visits, video entries) with the backup, and restores its uploaded files. You'll be signed out of the admin; the backup's login works afterwards.\n\nA backup of the current data is saved first.",
+                "Restore " + Path.GetFileName(file) + "?\n\nThis REPLACES everything in the database (profile, links, guestbook, games, likes, visits, video entries) with the backup, and restores its uploaded files.\n\nA backup of the current data is saved first.",
                 "Restore from backup", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning);
             if (answer != DialogResult.OK) return;
+            RunInBackground("Restoring " + Path.GetFileName(file), delegate { RestoreFile(file); });
+        }
 
-            RunInBackground("Restoring " + Path.GetFileName(file), delegate
+        void RestoreFile(string file)
+        {
             {
                 string json;
                 using (var zip = ZipFile.OpenRead(file))
@@ -1269,15 +1239,16 @@ namespace PersonalControl
                         restored++;
                     }
                 }
-                Log("Restored the database and " + restored + " uploaded files. Sign in to the admin again.");
-            });
+                Log("Restored the database and " + restored + " uploaded files.");
+                admin = null;
+            }
         }
 
         // -------------------------------------------------------------- Logs
 
         void BuildLogsPage(Panel page)
         {
-            logSource = AddCombo(page, 20, 2, 260, new[] { "Errors (next.err.log)", "Server output (next.log)", "Startup (start-site.log)", "Database (pg.err.log)", "This app (events.csv)" });
+            logSource = AddCombo(page, 20, 2, 260, new[] { "Errors (next.err.log)", "Server output (next.log)", "Startup (start-site.log)", "Database (pg.err.log)", "This app (events.csv)", "Auto-update (update-site.log)" });
             logSource.SelectedIndex = 0;
             logSource.SelectedIndexChanged += delegate { LoadLog(); };
             errorsOnly = AddCheck(page, "Only error lines", 292, 5, delegate { LoadLog(); });
@@ -1303,6 +1274,7 @@ namespace PersonalControl
                 case 2: return "start-site.log";
                 case 3: return "pg.err.log";
                 case 4: return "events.csv";
+                case 5: return "update-site.log";
                 default: return "next.err.log";
             }
         }
@@ -1318,10 +1290,19 @@ namespace PersonalControl
         void LoadLog()
         {
             var name = LogFileName();
-            var text = ReadLog(name, errorsOnly.Checked, 500);
-            logView.Text = text.Trim().Length == 0 ? "(" + name + " is empty)" : text;
-            logView.SelectionStart = logView.TextLength;
-            logView.ScrollToCaret();
+            bool onlyErrors = errorsOnly.Checked;
+            logView.Text = "Loading " + name + "…";
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                var text = GetLog(name, onlyErrors, 500);
+                BeginInvoke(new Action(delegate
+                {
+                    if (LogFileName() != name) return; // picked another log meanwhile
+                    logView.Text = text.Trim().Length == 0 ? "(" + name + " is empty)" : text;
+                    logView.SelectionStart = logView.TextLength;
+                    logView.ScrollToCaret();
+                }));
+            });
         }
 
         void CopyForClaude()
@@ -1330,13 +1311,13 @@ namespace PersonalControl
             report.AppendLine("My self-hosted Personal site (Next.js 15 + Prisma, run with `next start` on 127.0.0.1:" + site.WebPort + " behind a Cloudflare Tunnel) has a problem. Here's what Personal Control shows:");
             report.AppendLine();
             report.AppendLine("Status: " + string.Join(", ", values.Select(v => v.Key + " = " + v.Value.Text).ToArray()));
-            report.AppendLine("Recent events: " + RecentEventsSummary());
+            if (!remote) report.AppendLine("Recent events: " + RecentEventsSummary());
             report.AppendLine();
             report.AppendLine("Last error lines from next.err.log:");
             report.AppendLine("```");
-            report.AppendLine(ReadLog("next.err.log", false, 80).Trim());
+            report.AppendLine(GetLog("next.err.log", false, 80).Trim());
             report.AppendLine("```");
-            var startup = ReadLog("start-site.log", false, 15).Trim();
+            var startup = GetLog("start-site.log", false, 15).Trim();
             if (startup.Length > 0)
             {
                 report.AppendLine("start-site.log:");
@@ -1444,7 +1425,7 @@ namespace PersonalControl
 
             // Footer
             customizeNote = AddLabel(page, "Loading…", 22, 600, Ui.Muted, Ui.Small);
-            AddButton(page, "Open site", ContentWidth - 362, 592, 110, delegate { Open("http://localhost:" + site.WebPort + "/"); }, false);
+            AddButton(page, "Open site", ContentWidth - 362, 592, 110, delegate { OpenSite("/"); }, false);
             AddButton(page, "Reload", ContentWidth - 246, 592, 90, delegate { LoadDesign(); }, false);
             AddButton(page, "Save look & layout", ContentWidth - 150, 592, 170, delegate { SaveDesign(); }, true);
         }
@@ -1689,6 +1670,15 @@ namespace PersonalControl
                 if (value != null && !value.Contains(ExePath)) SetRunAtLogin(true);
             }
 
+            if (remote)
+            {
+                // These belong to the site's PC.
+                keepRunning.Enabled = startWithWindows.Enabled = false;
+                keepRunning.Text += " (set on the site's PC)";
+                startWithWindows.Text += " (set on the site's PC)";
+                settingUp = false;
+                return;
+            }
             bool exists = site.StartupTaskExists();
             startWithWindows.Enabled = exists;
             startWithWindows.Checked = exists && site.StartupTaskEnabled();
@@ -1769,8 +1759,15 @@ namespace PersonalControl
         void Log(string message)
         {
             if (InvokeRequired) { BeginInvoke(new Action<string>(Log), message); return; }
+            var line = DateTime.Now.ToString("HH:mm:ss") + "  " + message.TrimEnd();
+            if (!remote) RememberLog(line);
+            AppendLog(line);
+        }
+
+        void AppendLog(string line)
+        {
             if (log.TextLength > 60000) log.Text = log.Text.Substring(30000);
-            log.AppendText(DateTime.Now.ToString("HH:mm:ss") + "  " + message.TrimEnd() + Environment.NewLine);
+            log.AppendText(line + Environment.NewLine);
         }
 
         void Toast(string title, string text, ToolTipIcon icon, string tab)
@@ -1833,6 +1830,7 @@ namespace PersonalControl
         {
             if (checking) return;
             checking = true;
+            if (remote) { RemoteStatus(); return; }
             bool checkPublic = site.PublicUrl != null && (DateTime.Now - lastPublicCheck).TotalSeconds >= 30;
             ThreadPool.QueueUserWorkItem(delegate
             {
@@ -1864,6 +1862,11 @@ namespace PersonalControl
         {
             bool webOk = web && webStatus > 0 && webStatus < 500;
             bool publicOk = site.PublicUrl == null || publicStatus < 0 || (publicStatus > 0 && publicStatus < 500);
+            if (!remote)
+                lastStatusData = new Dictionary<string, object>
+                {
+                    { "web", web }, { "webStatus", webStatus }, { "db", db }, { "tunnel", tunnel }, { "publicStatus", publicStatus },
+                };
             bool wasUp = webUp;
             webUp = webOk;
             SetRow("web", webOk ? Ui.Green : web ? Ui.Amber : Ui.Red, webOk ? "Running" : web ? "Starting / error " + webStatus : "Stopped");
@@ -1883,7 +1886,7 @@ namespace PersonalControl
             // The site went down without being stopped here: record why.
             if (lastWebUp.HasValue && lastWebUp.Value && !webOk && !busy && !userStopped)
             {
-                var reason = LastErrorLine();
+                var reason = remote ? "see the Logs tab" : LastErrorLine();
                 AddEvent("crash", reason);
                 Log("The website stopped responding. Last error: " + reason);
             }
@@ -1894,7 +1897,7 @@ namespace PersonalControl
             bool trouble = !userStopped && !busy && (!webOk || !publicOk);
             if (trouble)
             {
-                troubleReason = !webOk ? "the website on this PC isn't responding" : "the public address " + (site.PublicHost ?? "") + " isn't reachable";
+                troubleReason = !webOk ? "the website isn't responding" : "the public address " + (site.PublicHost ?? "") + " isn't reachable";
                 if (!troubleSince.HasValue) troubleSince = DateTime.Now;
                 if (!alertSent && (DateTime.Now - troubleSince.Value).TotalMinutes >= 2)
                 {
@@ -1918,7 +1921,7 @@ namespace PersonalControl
             }
 
             // Watchdog: restart after ~30 s down, unless stopped on purpose.
-            if (!web && !busy && !userStopped && keepRunning.Checked)
+            if (!remote && !web && !busy && !userStopped && keepRunning.Checked)
             {
                 downChecks++;
                 if (downChecks >= 6)
@@ -2023,9 +2026,8 @@ namespace PersonalControl
 
             // Guestbook and movies.
             var held = Json.Arr(data, "held");
-            RenderHeld(held);
             tabButtons["Guestbook"].Text = held.Length > 0 ? "Guestbook (" + held.Length + ")" : "Guestbook";
-            RenderMovies(Json.Arr(data, "videos"), Json.Obj(data, "videoQueue"));
+            RenderQueue(Json.Arr(data, "videos"), Json.Obj(data, "videoQueue"));
 
             Notify(previous, data);
         }
@@ -2121,9 +2123,8 @@ namespace PersonalControl
                         Log("That didn't work: " + (result != null ? (Json.Str(result, "error") ?? "nothing matched (already handled?)") : error));
                     }
                     else onOk(result);
-                    heldSignature = null;
-                    movieSignature = null;
                     RefreshData();
+                    if (AdminTabs.Contains(currentTab)) LoadAdmin();
                 }));
             });
         }
@@ -2132,6 +2133,7 @@ namespace PersonalControl
 
         void EveryMinute()
         {
+            if (remote) return; // the site's PC keeps the history and does the backups
             minuteTicks++;
             try { File.AppendAllText(UptimeFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + "," + (webUp ? 1 : 0) + Environment.NewLine); } catch { }
             UpdateUptimeView();
@@ -2199,60 +2201,15 @@ namespace PersonalControl
         void UpdateUptimeView()
         {
             if (InvokeRequired) { BeginInvoke(new Action(UpdateUptimeView)); return; }
-            var slots = new int[96];
-            for (int i = 0; i < slots.Length; i++) slots[i] = -1;
-            var start = DateTime.Now.AddHours(-24);
-            int upMinutes = 0, minutes = 0;
-            try
-            {
-                if (File.Exists(UptimeFile))
-                {
-                    foreach (var line in File.ReadAllLines(UptimeFile).Reverse().Take(1500))
-                    {
-                        var parts = line.Split(',');
-                        DateTime when;
-                        if (parts.Length != 2 || !DateTime.TryParseExact(parts[0], "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out when) || when < start) continue;
-                        int slot = Math.Min(95, (int)((when - start).TotalMinutes / 15));
-                        int up = parts[1] == "1" ? 1 : 0;
-                        slots[slot] = slots[slot] == -1 ? up : slots[slot] == up ? up : 2;
-                        minutes++;
-                        upMinutes += up;
-                    }
-                }
-            }
-            catch { }
-            uptimeChart.Slots = slots;
-            uptimeChart.Invalidate();
-
-            var events = ReadEvents(TimeSpan.FromDays(7));
-            int crashes = events.Count(e => e[1] == "crash"), restarts = events.Count(e => e[1] == "restart" || e[1] == "start");
-            var lastCrash = events.LastOrDefault(e => e[1] == "crash");
-            uptimeText.Text = (minutes > 0 ? "Up " + (100.0 * upMinutes / minutes).ToString("0.0") + "% of the last 24 h" : "Recording uptime while this app runs") +
-                "   ·   7 days: " + restarts + " starts/restarts, " + crashes + " crashes" +
-                (lastCrash != null ? "   ·   Last crash " + lastCrash[0].Substring(5, 11) + ": " + lastCrash[2] : "");
-            uptimeText.MaximumSize = new Size(ContentWidth - 24, 18);
-            uptimeText.AutoEllipsis = true;
+            if (remote) return; // comes with the site PC's status
+            ApplyUptime(UptimeReport());
         }
 
         void CheckDisks(bool warn)
         {
-            var roots = new[] { site.Repo, site.VideoDir }.Select(p => { try { return Path.GetPathRoot(Path.GetFullPath(p)); } catch { return null; } })
-                .Where(r => r != null).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-            var parts = new List<string>();
-            bool low = false;
-            foreach (var root in roots)
-            {
-                try
-                {
-                    var drive = new DriveInfo(root);
-                    double free = drive.AvailableFreeSpace / 1024.0 / 1024 / 1024;
-                    parts.Add(root.TrimEnd('\\') + " " + free.ToString("0") + " GB free of " + (drive.TotalSize / 1024.0 / 1024 / 1024).ToString("0"));
-                    if (free < 10) low = true;
-                }
-                catch { }
-            }
-            diskText.Text = "Disk: " + string.Join("   ·   ", parts.ToArray()) + (low ? "   ·   LOW: under 10 GB" : "");
-            diskText.ForeColor = low ? Ui.Red : Ui.Muted;
+            var report = DiskReport();
+            ShowDisk(report);
+            bool low = Json.Bool(report, "low");
             if (low && warn && (DateTime.Now - lastDiskWarning).TotalHours >= 6)
             {
                 lastDiskWarning = DateTime.Now;
@@ -2316,7 +2273,8 @@ namespace PersonalControl
                 "This stops the site, applies database changes, rebuilds it from the code and starts it again. The site is offline for a minute or two, and any video being converted starts over.\n\nRebuild now?",
                 "Rebuild + restart", MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
             if (answer != DialogResult.OK) return;
-            RunInBackground("Rebuilding", RebuildSteps);
+            if (remote) Pc("rebuild", null, null);
+            else RunInBackground("Rebuilding", RebuildSteps);
         }
 
         void RebuildSteps()
@@ -2337,8 +2295,12 @@ namespace PersonalControl
                 "This pulls the latest code from GitHub (fast-forward only, so your local changes are never overwritten), then rebuilds and restarts the site if anything changed.\n\nUpdate now?",
                 "Update from git", MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
             if (answer != DialogResult.OK) return;
+            if (remote) Pc("update", null, null);
+            else RunInBackground("Updating from git", UpdateSteps);
+        }
 
-            RunInBackground("Updating from git", delegate
+        void UpdateSteps()
+        {
             {
                 var before = SiteInfo.Run("git.exe", "rev-parse HEAD", site.Repo, 15000).Trim();
                 if (!Regex.IsMatch(before, "^[0-9a-f]{40}$")) { Log("git isn't available here: " + before); return; }
@@ -2353,12 +2315,22 @@ namespace PersonalControl
                     return;
                 }
                 RebuildSteps();
-            });
+            }
         }
 
         void RestartTunnel()
         {
-            if (MessageBox.Show("Restart the Cloudflare Tunnel service? Windows asks for administrator permission. The public site drops for a few seconds.", "Restart tunnel", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+            if (remote)
+            {
+                if (Confirm("Restart the Cloudflare Tunnel on the site's PC? The public site drops for a few seconds.", "Restart tunnel")) Pc("tunnel.restart", null, null);
+                return;
+            }
+            if (TunnelTaskExists())
+            {
+                if (Confirm("Restart the Cloudflare Tunnel service? The public site drops for a few seconds.", "Restart tunnel")) Pc("tunnel.restart", null, null);
+                return;
+            }
+            if (MessageBox.Show("Restart the Cloudflare Tunnel service? Windows asks for administrator permission. The public site drops for a few seconds.\n\n(Access tab → Allow remote tunnel restarts removes this prompt.)", "Restart tunnel", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
             try
             {
                 var process = Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -Command \"Restart-Service -Name Cloudflared -Force\"")

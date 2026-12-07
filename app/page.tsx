@@ -52,13 +52,9 @@ export default async function ProfilePage() {
           <span aria-hidden="true" className="terminal-caret ml-2" />
         </h1>
         <p className="mt-4 text-[12px] leading-[1.9] text-[color:var(--term-body)]">
-          The terminal is empty. Sign in to the owner dashboard to create the
-          profile.
+          The terminal is empty. The owner sets the profile up in Personal
+          Control.
         </p>
-        <a href="/admin/login" className="term-button mt-8">
-          <span aria-hidden="true">&gt;</span>
-          owner_sign_in
-        </a>
       </TerminalPage>
     );
   }

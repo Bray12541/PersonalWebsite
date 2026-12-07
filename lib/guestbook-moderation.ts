@@ -73,14 +73,12 @@ export async function notifyGuestbookEntry(
   if (!url) return;
 
   const link = moderationLink(entry.id, token);
-  const origin = appOrigin();
   const actions = [
     link
       ? heldReason
         ? `[Approve or delete this message](${link})`
         : `[Hide or delete this message](${link})`
       : null,
-    origin ? `[Open guestbook admin](${origin}/admin/guestbook)` : null,
   ]
     .filter(Boolean)
     .join("  ·  ");

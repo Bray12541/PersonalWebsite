@@ -49,8 +49,8 @@ if ($running) { $running | Stop-Process -Force; Start-Sleep -Milliseconds 500 }
 
 & $csc /nologo /target:winexe /optimize+ "/out:$exe" "/win32icon:$icon" `
     /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.ServiceProcess.dll `
-    /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll `
-    (Join-Path $here "PersonalControl.cs")
+    /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Security.dll `
+    (Get-ChildItem -Path $here -Filter *.cs | ForEach-Object { $_.FullName })
 if ($LASTEXITCODE -ne 0) { throw "Compile failed" }
 Write-Host "Built $exe"
 

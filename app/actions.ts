@@ -23,7 +23,7 @@ import { visitorId } from "@/lib/visitor";
 // limits, a no-links rule, the built-in content filter (lib/guestbook-filter)
 // and, when ANTHROPIC_API_KEY is set, an AI check (lib/guestbook-ai). Clean
 // messages are published immediately; doubtful ones wait for the owner's
-// approval in /admin/guestbook or from the Discord alert.
+// approval in the Personal Control app or from the Discord alert.
 
 export type GuestbookState = {
   ok?: boolean;
@@ -133,7 +133,6 @@ export async function signGuestbookAction(
   }
 
   revalidatePath("/");
-  revalidatePath("/admin/guestbook");
   return { ok: true, held: heldReason !== null, signedAt: Date.now() };
 }
 
@@ -297,6 +296,5 @@ export async function suggestMovieAction(
   }
 
   revalidatePath("/movies");
-  revalidatePath("/admin/movies");
   return { ok: true, sentAt: Date.now(), merged: Boolean(existing) };
 }

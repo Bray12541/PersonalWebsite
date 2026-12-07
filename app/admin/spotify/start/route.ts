@@ -1,7 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 
-import { requireOwner } from "@/lib/auth/session";
 import { consumeConnectTicket } from "@/lib/connect-ticket";
 import { redirectTo } from "@/lib/discord";
 import {
@@ -15,14 +14,10 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  // Started from Personal Control (one-time ticket) or from the signed-in admin.
+  // Only started from Personal Control, with its one-time ticket.
   const ticket = new URL(request.url).searchParams.get("ticket");
-  if (ticket) {
-    if (!consumeConnectTicket("spotify", ticket)) {
-      return redirectTo("/connect/done?service=spotify&result=expired");
-    }
-  } else {
-    await requireOwner();
+  if (!ticket || !consumeConnectTicket("spotify", ticket)) {
+    return redirectTo("/connect/done?service=spotify&result=expired");
   }
 
   const { clientId, configured } = spotifyConfig();

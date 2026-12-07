@@ -6,7 +6,7 @@ import path from "node:path";
 // Who is watching which Movies & more video. Each playing tab sends a
 // heartbeat, and a viewer counts as "watching now" for WINDOW_MS after their
 // last one. Public code only ever gets counts (watchingCounts); the owner's
-// Admin → Movies page also sees the viewer log (watchLog): IP, country,
+// Personal Control app also sees the viewer log (watchLog): IP, country,
 // device, which video and where they stopped. The log is kept for LOG_KEEP_MS
 // in .data/watch-log.json so a restart doesn't wipe it.
 
