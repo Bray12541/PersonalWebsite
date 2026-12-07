@@ -248,40 +248,6 @@ export const postSchema = z.object({
     .max(500, "Keep posts under 500 characters"),
 });
 
-export const passwordSchema = z
-  .object({
-    currentPassword: z.string().min(1, "Enter your current password"),
-    newPassword: z
-      .string()
-      .min(10, "Use at least 10 characters")
-      .max(200, "That password is too long"),
-    confirmPassword: z.string().min(1, "Repeat the new password"),
-  })
-  .refine((value) => value.newPassword === value.confirmPassword, {
-    path: ["confirmPassword"],
-    message: "Passwords do not match",
-  })
-  .refine((value) => value.newPassword !== value.currentPassword, {
-    path: ["newPassword"],
-    message: "Choose a password you have not used here",
-  });
-
-export const emailChangeSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .min(1, "Enter an email address")
-    .max(200, "That email is too long")
-    .regex(EMAIL_PATTERN, "Use an email address like you@example.com"),
-  currentPassword: z.string().min(1, "Enter your current password"),
-});
-
-export const loginSchema = z.object({
-  email: z.string().trim().min(1, "Enter your email").max(200),
-  password: z.string().min(1, "Enter your password").max(200),
-});
-
 export function fieldErrors(
   error: z.ZodError,
 ): Record<string, string> {

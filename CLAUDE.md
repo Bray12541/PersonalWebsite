@@ -121,9 +121,8 @@ Sis Movies password uses scrypt via `lib/auth/password.ts`.
   window-frame hero (`$ whoami`, avatar, live gauges) and squared glass panels with
   `$ about_me`-style prompts. The owner's tools live in the Personal Control app,
   not on the site.
-- Use `components/ui/button.tsx` (`buttonVariants` for links), `Field`,
-  `SubmitButton` and `FormMessage`. Every mutation shows a pending state and inline
-  server errors.
+- Use `components/ui/button.tsx` (`buttonVariants` for links) and `SubmitButton`.
+  Every mutation shows a pending state and inline server errors.
 - Public profile must stay a server component. The view beacon, live system
   monitor, live Spotify now-playing card, live game card, guestbook form,
   background music player, boot screen, like buttons (`LikeButton`), the
@@ -179,8 +178,8 @@ Sis Movies password uses scrypt via `lib/auth/password.ts`.
   The one exception is the owner's background track (`backgroundTrackUrl`, an
   uploaded MP3 set in the app): it starts on the visitor's first interaction,
   fades in at low volume, and has a visible pause button remembered per device.
-- Motion is pure CSS in `app/globals.css` ("Living dashboard" and "Admin
-  polish"). Entrance animations use `backwards` fill so hover transforms keep
+- Motion is pure CSS in `app/globals.css` ("Living dashboard" and the
+  sections after it). Entrance animations use `backwards` fill so hover transforms keep
   working, and every new animation needs a reduced-motion override.
 
 ## Adding public content

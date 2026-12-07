@@ -194,20 +194,6 @@
   opacity: 0.09;
 }
 
-.admin-backdrop {
-  background-image:
-    radial-gradient(
-      60% 42% at 50% -8%,
-      color-mix(in srgb, var(--accent) 16%, transparent) 0%,
-      transparent 70%
-    ),
-    radial-gradient(
-      40% 40% at 100% 0%,
-      color-mix(in srgb, var(--accent) 6%, transparent),
-      transparent 70%
-    );
-}
-
 /* Dashboard: terminal theme ------------------------------------------- */
 
 .dashboard-shell {
@@ -1312,10 +1298,6 @@ body:has(.photo-lightbox:popover-open) .dashboard-layout {
   animation: art-breathe 9s ease-in-out infinite alternate;
 }
 
-.admin-enter {
-  animation: page-enter 600ms var(--ease-out-expo) both;
-}
-
 .motion-lift {
   transition:
     transform 300ms var(--ease-out-expo),
@@ -1334,14 +1316,6 @@ body:has(.photo-lightbox:popover-open) .dashboard-layout {
 
 .motion-hover-scale:hover {
   transform: scale(1.1);
-}
-
-.admin-nav-icon {
-  transition: transform 300ms var(--ease-out-expo);
-}
-
-.group:hover .admin-nav-icon {
-  transform: translateX(2px);
 }
 
 .button-press:active {
@@ -1686,136 +1660,6 @@ body:has(.photo-lightbox:popover-open) .dashboard-layout {
   white-space: nowrap;
 }
 
-/* Admin polish ---------------------------------------------------------- */
-
-@keyframes admin-rise {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 14px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes admin-sheen {
-  from {
-    transform: translateX(-120%) skewX(-18deg);
-  }
-  to {
-    transform: translateX(260%) skewX(-18deg);
-  }
-}
-
-/* Panels on each admin page rise in one after another. */
-.admin-enter .panel {
-  animation: admin-rise 650ms var(--ease-out-expo) both;
-}
-
-.admin-enter .panel:nth-of-type(2) {
-  animation-delay: 70ms;
-}
-.admin-enter .panel:nth-of-type(3) {
-  animation-delay: 140ms;
-}
-.admin-enter .panel:nth-of-type(4) {
-  animation-delay: 210ms;
-}
-.admin-enter .panel:nth-of-type(n + 5) {
-  animation-delay: 280ms;
-}
-
-.admin-rise {
-  animation: admin-rise 650ms var(--ease-out-expo) 120ms both;
-}
-
-.admin-backdrop .panel {
-  position: relative;
-  background:
-    linear-gradient(
-      180deg,
-      rgb(255 255 255 / 0.035),
-      rgb(255 255 255 / 0.015)
-    );
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.05),
-    0 24px 60px -40px rgb(0 0 0 / 0.9);
-}
-
-.admin-backdrop .panel:hover {
-  border-color: rgb(255 255 255 / 0.13);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.07),
-    0 0 0 1px color-mix(in srgb, var(--accent) 10%, transparent),
-    0 28px 70px -40px color-mix(in srgb, var(--accent) 45%, #000);
-}
-
-/* Active nav item: accent bar and soft glow. */
-.admin-backdrop nav a[aria-current="page"] {
-  position: relative;
-  background:
-    linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--accent) 16%, transparent),
-      rgb(255 255 255 / 0.03)
-    );
-  box-shadow: 0 0 24px -12px color-mix(in srgb, var(--accent) 80%, transparent);
-}
-
-.admin-backdrop nav a[aria-current="page"]::before {
-  position: absolute;
-  top: 25%;
-  bottom: 25%;
-  left: -1px;
-  width: 2px;
-  border-radius: 2px;
-  background: var(--accent);
-  box-shadow: 0 0 10px var(--accent);
-  content: "";
-}
-
-.admin-backdrop nav a[aria-current="page"] svg {
-  color: color-mix(in srgb, var(--accent) 70%, white);
-}
-
-/* Primary buttons get a light sweep on hover. */
-.admin-backdrop button[type="submit"] {
-  position: relative;
-  overflow: hidden;
-}
-
-.admin-backdrop button[type="submit"]::after {
-  position: absolute;
-  inset: 0;
-  width: 40%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgb(255 255 255 / 0.18),
-    transparent
-  );
-  transform: translateX(-120%) skewX(-18deg);
-  content: "";
-  pointer-events: none;
-}
-
-.admin-backdrop button[type="submit"]:hover:not(:disabled)::after {
-  animation: admin-sheen 900ms var(--ease-out-expo);
-}
-
-.admin-backdrop input:hover:not(:focus),
-.admin-backdrop textarea:hover:not(:focus),
-.admin-backdrop select:hover:not(:focus) {
-  border-color: rgb(255 255 255 / 0.18);
-}
-
-.admin-backdrop input:focus,
-.admin-backdrop textarea:focus,
-.admin-backdrop select:focus {
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent);
-}
-
 @supports (animation-timeline: view()) {
   .scroll-reveal {
     animation: scroll-rise linear both;
@@ -1836,7 +1680,6 @@ body:has(.photo-lightbox:popover-open) .dashboard-layout {
   .motion-header,
   .motion-nav,
   .motion-hero,
-  .admin-enter,
   .scroll-reveal {
     animation: none !important;
     opacity: 1 !important;
@@ -1851,7 +1694,6 @@ body:has(.photo-lightbox:popover-open) .dashboard-layout {
   .motion-lift:hover,
   .motion-hover-scale:hover,
   .button-press:active,
-  .admin-nav-icon,
   .dashboard-gallery-thumb {
     transform: none !important;
   }
@@ -1883,7 +1725,6 @@ body:has(.photo-lightbox:popover-open) .dashboard-layout {
   .motion-header,
   .motion-nav,
   .motion-hero,
-  .admin-enter,
   .scroll-reveal {
     animation: none !important;
     opacity: 1 !important;
