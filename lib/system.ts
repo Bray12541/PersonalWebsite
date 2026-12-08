@@ -63,7 +63,7 @@ function sampleCpu() {
 
 type GpuUsage = Pick<
   SystemUsage,
-  "gpu" | "gpuMemoryUsedMb" | "gpuMemoryTotalMb" | "gpuTemperatureC"
+  "gpu" | "gpuName" | "gpuMemoryUsedMb" | "gpuMemoryTotalMb" | "gpuTemperatureC"
 >;
 
 type NvidiaInfo = {
@@ -108,6 +108,7 @@ async function readNvidiaSmi(fields: string): Promise<NvidiaInfo | null> {
 
 const EMPTY_GPU: GpuUsage = {
   gpu: null,
+  gpuName: null,
   gpuMemoryUsedMb: null,
   gpuMemoryTotalMb: null,
   gpuTemperatureC: null,
@@ -137,6 +138,7 @@ async function windowsGpuUsage(): Promise<GpuUsage> {
 
     return {
       gpu: clamp(Math.round(value), 0, 100),
+      gpuName: null,
       gpuMemoryUsedMb: null,
       gpuMemoryTotalMb: null,
       gpuTemperatureC: null,
@@ -158,6 +160,7 @@ async function readGpuUsage(): Promise<GpuUsage> {
         nvidia.utilization === null
           ? null
           : clamp(Math.round(nvidia.utilization), 0, 100),
+      gpuName: nvidia.name || null,
       gpuMemoryUsedMb: nvidia.usedMb,
       gpuMemoryTotalMb: nvidia.memoryMb,
       gpuTemperatureC:
@@ -205,7 +208,7 @@ export async function getSystemUsage(): Promise<SystemUsage> {
     return system
       ? { ...system, sampledAt: new Date().toISOString() }
       : {
-          cpu: null, memory: null, memoryUsedBytes: 0, memoryTotalBytes: 0, gpu: null,
+          cpu: null, memory: null, memoryUsedBytes: 0, memoryTotalBytes: 0, gpu: null, gpuName: null,
           gpuMemoryUsedMb: null, gpuMemoryTotalMb: null, gpuTemperatureC: null,
           sampledAt: new Date().toISOString(),
         };

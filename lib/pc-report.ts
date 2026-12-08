@@ -22,6 +22,7 @@ export const pcReportSchema = z.object({
       memoryUsedBytes: z.number().finite(),
       memoryTotalBytes: z.number().finite(),
       gpu: nullableNumber,
+      gpuName: z.string().max(120).nullable().default(null),
       gpuMemoryUsedMb: nullableNumber,
       gpuMemoryTotalMb: nullableNumber,
       gpuTemperatureC: nullableNumber,

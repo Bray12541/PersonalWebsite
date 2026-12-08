@@ -5,10 +5,23 @@ import { Monitor } from "lucide-react";
 import { safeImage } from "@/lib/image-source";
 import { parseSetup } from "@/lib/profile-format";
 import type { PublicProfile } from "@/lib/profile";
+import { getSystemUsage } from "@/lib/system";
 import { ThemeText } from "@/components/public/ThemeText";
 
-export function SetupCard({ profile }: { profile: PublicProfile }) {
-  const rows = parseSetup(profile.setupDetails);
+/** "NVIDIA GeForce RTX 4060" + 8188 MB → "NVIDIA GeForce RTX 4060 8GB". */
+function gpuLabel(name: string, memoryMb: number | null) {
+  const memory = memoryMb && memoryMb > 0 ? ` ${Math.round(memoryMb / 1024)}GB` : "";
+  return `${name}${memory}`;
+}
+
+export async function SetupCard({ profile }: { profile: PublicProfile }) {
+  // The GPU line follows the card the PC actually has, so an upgrade shows
+  // up without editing the text in the app.
+  const usage = await getSystemUsage().catch(() => null);
+  const detectedGpu = usage?.gpuName ? gpuLabel(usage.gpuName, usage.gpuMemoryTotalMb) : null;
+  const rows = parseSetup(profile.setupDetails).map((row) =>
+    detectedGpu && /^(gpu|graphics( card)?)$/i.test(row.label) ? { ...row, value: detectedGpu } : row,
+  );
   const image = safeImage(profile.setupImageUrl, "/setup-pc.jpg");
 
   return (

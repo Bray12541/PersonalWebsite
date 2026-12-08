@@ -471,14 +471,16 @@ function cpuPercent() {
 
 let gpuCounterFailures = 0;
 async function gpuUsage() {
-  const empty = { gpu: null, gpuMemoryUsedMb: null, gpuMemoryTotalMb: null, gpuTemperatureC: null };
+  const empty = { gpu: null, gpuName: null, gpuMemoryUsedMb: null, gpuMemoryTotalMb: null, gpuTemperatureC: null };
   const smi = await capture("nvidia-smi", ["--query-gpu=name,memory.total,utilization.gpu,memory.used,temperature.gpu", "--format=csv,noheader,nounits"], 2500);
   const line = smi.split(/\r?\n/).map((v) => v.trim()).find(Boolean);
   if (line) {
-    const values = line.split(",").map((v) => Number(v.trim()));
+    const parts = line.split(",").map((v) => v.trim());
+    const values = parts.map((v) => Number(v));
     const num = (i) => (Number.isFinite(values[i]) ? values[i] : null);
     return {
       gpu: num(2) === null ? null : Math.max(0, Math.min(100, Math.round(num(2)))),
+      gpuName: parts[0] ? parts[0].slice(0, 120) : null,
       gpuMemoryUsedMb: num(3),
       gpuMemoryTotalMb: num(1),
       gpuTemperatureC: num(4) === null ? null : Math.round(num(4)),
