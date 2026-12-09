@@ -43,6 +43,9 @@ before finishing a change. Database work: `bun run db:migrate`, `bun run db:seed
   per-viewer IP, country, device, which video and where they stopped, fed by
   the `/movies/watching` heartbeat and kept in `lib/watching.ts`
   (`.data/watch-log.json`, 7 days); public code still only gets counts.
+  `lib/online.ts` keeps the site-wide "here now" count the same way: open
+  tabs heartbeat `/api/online`, visitors are salted hashes held in memory
+  for 45 seconds, and only the number is ever returned.
 - `lib/platforms.ts` is client-safe (labels/placeholders). `lib/social.ts` holds
   Simple Icons paths and is server-only; pass icon paths to client components as
   props instead of importing them.
@@ -135,7 +138,7 @@ Sis Movies password uses scrypt via `lib/auth/password.ts`.
   open-apps panel (`TaskList`), the Movies player (`VideoPlayer`, which
   remembers each visitor's position in localStorage only), the
   Movies suggestion form (`SuggestionForm`), the live "watching now" badges
-  (`WatchingNow`) and the
+  (`WatchingNow`), the "here now" count in the top bar (`OnlineNow`) and the
   effects layer (`TerminalFx`) are the only client components.
 - `TerminalFx` owns the interactive decoration: cursor spotlight, panel tilt,
   decoding headings, click ripples, the hidden terminal (typing `help`,

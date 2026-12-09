@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 
 import { TerminalBackdrop } from "@/components/public/TerminalBackdrop";
+import { OnlineNow } from "@/components/public/OnlineNow";
 import { ThemeText } from "@/components/public/ThemeText";
 import { getPublicProfile } from "@/lib/profile";
 import { parseDesign } from "@/lib/site-design";
@@ -42,9 +43,12 @@ export async function MoviesShell({
             <ArrowLeft className="h-3 w-3" aria-hidden="true" />
             <ThemeText hacker={backLabel} bunny={backHref === "/" ? "Home" : "Back"} />
           </Link>
-          <p className="truncate font-mono text-[10px] tracking-[0.16em] text-[color:var(--term-muted)]">
-            <ThemeText hacker={prompt} bunny="🐾 movie burrow" />
-          </p>
+          <div className="flex min-w-0 items-center gap-3 font-mono text-[10px] tracking-[0.16em] text-[color:var(--term-muted)]">
+            <OnlineNow />
+            <p className="truncate">
+              <ThemeText hacker={prompt} bunny="🐾 movie burrow" />
+            </p>
+          </div>
         </header>
 
         <div className="mt-6 flex items-center gap-3">

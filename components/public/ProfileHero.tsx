@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { LiveStats } from "@/components/public/LiveStats";
+import { OnlineNow } from "@/components/public/OnlineNow";
 import { PresenceBadge } from "@/components/public/PresenceBadge";
 import { TaskList } from "@/components/public/TaskList";
 import { ThemeText } from "@/components/public/ThemeText";
@@ -83,6 +84,7 @@ export function ProfileHero({
             </Link>
             <span className="t-hacker hidden sm:inline">tty1</span>
             <span className="t-hacker hidden sm:inline">132×38</span>
+            <OnlineNow />
             <PresenceBadge />
           </div>
         </div>
