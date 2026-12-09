@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 
-import { Monitor } from "lucide-react";
+import { Maximize2, Monitor, X } from "lucide-react";
 
 import { safeImage } from "@/lib/image-source";
 import { parseSetup } from "@/lib/profile-format";
@@ -73,15 +73,70 @@ export async function SetupCard({ profile }: { profile: PublicProfile }) {
           )}
         </dl>
 
-        <div className="term-media relative h-[112px] w-[42%] min-w-[112px] shrink-0 overflow-hidden">
+        <button
+          type="button"
+          popoverTarget="setup-photo"
+          aria-label="View my setup photo bigger"
+          className="setup-photo term-media group relative h-[112px] w-[42%] min-w-[112px] shrink-0 cursor-zoom-in overflow-hidden p-0"
+        >
           <img
             src={image}
             alt=""
-            className="h-full w-full object-cover object-center"
+            className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-105"
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#010402]/70 via-transparent to-transparent" />
-          <div className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(to_bottom,rgba(0,0,0,0.22)_0,rgba(0,0,0,0.22)_1px,transparent_1px,transparent_3px)]" />
-        </div>
+          <div className="t-hacker pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(to_bottom,rgba(0,0,0,0.22)_0,rgba(0,0,0,0.22)_1px,transparent_1px,transparent_3px)]" />
+          <span
+            aria-hidden="true"
+            className="absolute bottom-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/55 text-white opacity-80 transition group-hover:opacity-100"
+          >
+            <Maximize2 className="h-3 w-3" />
+          </span>
+        </button>
+      </div>
+
+      {/* Bigger view: a popover, so it works without JavaScript like the photo wall. */}
+      <div
+        id="setup-photo"
+        popover="auto"
+        role="dialog"
+        aria-modal="true"
+        aria-label="My setup photo"
+        className="photo-lightbox"
+      >
+        <button
+          type="button"
+          tabIndex={-1}
+          popoverTarget="setup-photo"
+          popoverTargetAction="hide"
+          aria-label="Close photo"
+          className="absolute inset-0 z-0 cursor-default"
+        />
+        <figure className="photo-lightbox-frame relative z-10 flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden">
+          <div className="flex items-center justify-between gap-4 border-b border-[color:var(--term-line-soft)] px-4 py-2.5 sm:px-5">
+            <p className="truncate font-mono text-[12px] font-medium text-[color:var(--term-bright)]">
+              <ThemeText hacker="setup.jpg" bunny="🖥️ My setup" />
+            </p>
+            <button
+              type="button"
+              autoFocus
+              popoverTarget="setup-photo"
+              popoverTargetAction="hide"
+              aria-label="Close photo"
+              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-[color:var(--term-line)] text-[color:var(--term-muted)] transition hover:bg-[color:var(--accent)]/10 hover:text-[color:var(--term-bright)]"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black/50 p-3 sm:p-4">
+            <img
+              src={image}
+              alt={`${profile.displayName}'s desk setup`}
+              loading="lazy"
+              className="max-h-[78dvh] w-auto max-w-full rounded-[2px] object-contain"
+            />
+          </div>
+        </figure>
       </div>
     </section>
   );

@@ -51,7 +51,7 @@ export async function Guestbook() {
         <GuestbookForm />
       </div>
 
-      <div className="term-scroll mt-4 min-h-0 flex-1 overflow-y-auto border-t border-[color:var(--term-line-soft)] pt-3">
+      <div className="term-scroll mt-4 flex min-h-0 flex-1 flex-col overflow-y-auto border-t border-[color:var(--term-line-soft)] pt-3">
         {entries.length > 0 ? (
           <ul className="max-h-[360px] space-y-3">
             {entries.map((entry) => (
@@ -77,7 +77,18 @@ export async function Guestbook() {
               </li>
             ))}
           </ul>
-        ) : (
+        ) : null}
+        {entries.length > 0 && entries.length < 6 ? (
+          // Fills the spare room when the card is stretched beside a taller
+          // column; collapses to nothing when there is none.
+          <div aria-hidden="true" className="guestbook-filler">
+            <span className="guestbook-filler-bunny">🐰</span>
+            <span>
+              <ThemeText hacker="// waiting_for_more_messages" bunny="room for your note too!" />
+            </span>
+          </div>
+        ) : null}
+        {entries.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center py-6 text-center">
             <MessageSquarePlus
               className="h-5 w-5 text-[var(--accent)]/30"
@@ -85,14 +96,14 @@ export async function Guestbook() {
               aria-hidden="true"
             />
             <p className="mt-2 font-mono text-[11px] text-[color:var(--term-body)]">
-              no_entries_yet
+              <ThemeText hacker="no_entries_yet" bunny="No notes yet" />
             </p>
             <p className="mt-1 max-w-[34ch] text-[11px] leading-relaxed text-[color:var(--term-muted)]">
               Be the first to sign. Say hi, drop a song rec, or leave a note for
               the next visitor.
             </p>
           </div>
-        )}
+        ) : null}
       </div>
     </section>
   );

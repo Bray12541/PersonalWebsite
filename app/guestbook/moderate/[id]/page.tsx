@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { moderateGuestbookEntryAction } from "@/app/guestbook/moderate/[id]/actions";
+import { SoftText, ThemeText } from "@/components/public/ThemeText";
 import { TerminalPage } from "@/components/public/TerminalPage";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { moderationTokenMatches } from "@/lib/guestbook-moderation";
@@ -36,17 +37,19 @@ function Notice({
 }) {
   return (
     <TerminalPage>
-      <p className="term-prompt">personal@localhost:~$ ./guestbook --moderate</p>
+      <p className="term-prompt">
+        <ThemeText hacker="personal@localhost:~$ ./guestbook --moderate" bunny="💌 Guestbook" />
+      </p>
       <h1 className="terminal-title mt-4 text-[26px] font-bold leading-tight sm:text-[32px]">
-        {title}
+        <SoftText text={title} />
         <span aria-hidden="true" className="terminal-caret ml-2" />
       </h1>
       <div className="mt-4 text-[12px] leading-[1.9] text-[color:var(--term-body)]">
         {children}
       </div>
       <Link href="/" className="term-button mt-8">
-        <span aria-hidden="true">&gt;</span>
-        back_to_profile
+        <span aria-hidden="true" className="t-hacker">&gt;</span>
+        <ThemeText hacker="back_to_profile" bunny="Take me home" />
       </Link>
     </TerminalPage>
   );

@@ -3,7 +3,7 @@
 import { ArrowUpRight, Camera, Images, Maximize2, X } from "lucide-react";
 
 import { uploadSrc } from "@/lib/image-source";
-import { ThemeText } from "@/components/public/ThemeText";
+import { SoftText, ThemeText } from "@/components/public/ThemeText";
 
 type GalleryPhoto = {
   id: string;
@@ -65,7 +65,7 @@ export function PhotoGallery({ photos }: PhotoGalleryProps) {
             popoverTarget="photo-viewer-all"
             className="term-button group shrink-0 cursor-pointer"
           >
-            view_all
+            <ThemeText hacker="view_all" bunny="See all" />
             <ArrowUpRight
               className="h-3 w-3 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
               aria-hidden="true"
@@ -126,7 +126,7 @@ export function PhotoGallery({ photos }: PhotoGalleryProps) {
             aria-hidden="true"
           />
           <p className="mt-2 font-mono text-[10px] text-[color:var(--term-muted)]">
-            no_frames_captured
+            <ThemeText hacker="no_frames_captured" bunny="No photos yet" />
           </p>
         </div>
       )}
@@ -179,7 +179,7 @@ export function PhotoViewers({ photos }: ViewerProps) {
                         {title}
                       </p>
                       <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.14em] text-[color:var(--term-muted)]">
-                        [ fullscreen_frame ]
+                        <ThemeText hacker="[ fullscreen_frame ]" bunny="photo" />
                       </p>
                     </div>
                   </div>
@@ -196,7 +196,7 @@ export function PhotoViewers({ photos }: ViewerProps) {
 
                 <figcaption className="flex items-center justify-between gap-4 border-t border-[color:var(--term-line-soft)] px-4 py-2.5 sm:px-5">
                   <p className="truncate font-mono text-[9px] text-[color:var(--term-muted)]">
-                    {photo.alt?.trim() || "// a collected frame"}
+                    {photo.alt?.trim() || <SoftText text="// a collected frame" />}
                   </p>
                   <a
                     href={photo.imageUrl}
@@ -204,7 +204,7 @@ export function PhotoViewers({ photos }: ViewerProps) {
                     rel="noreferrer"
                     className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-[color:var(--term-muted)] transition hover:text-[color:var(--term-bright)]"
                   >
-                    open_file
+                    <ThemeText hacker="open_file" bunny="Open full size" />
                     <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
                   </a>
                 </figcaption>
@@ -247,7 +247,7 @@ export function PhotoViewers({ photos }: ViewerProps) {
                   <span aria-hidden="true" className="term-accent">
                     $
                   </span>{" "}
-                  photo_wall
+                  <ThemeText hacker="photo_wall" bunny="📷 All photos" />
                 </h2>
                 <span className="font-mono text-[9px] text-[color:var(--term-muted)]">
                   {photos.length.toString().padStart(2, "0")}

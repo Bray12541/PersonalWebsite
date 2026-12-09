@@ -15,7 +15,7 @@ import { WatchingBadge, WatchingSummary } from "@/components/public/WatchingNow"
 import { getMovieSuggestions, getPublicVideos, getSisVideos } from "@/lib/profile";
 import { sisMoviesConfigured, sisUnlocked } from "@/lib/sis-movies";
 import { formatDuration } from "@/lib/videos";
-import { ThemeText } from "@/components/public/ThemeText";
+import { SoftText, ThemeText } from "@/components/public/ThemeText";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Movies & more" };
@@ -140,7 +140,7 @@ async function SuggestionsView() {
                   ) : null}
                   <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.14em] text-[color:var(--term-muted)]">
                     {item.name ? `${item.name} · ` : ""}
-                    {timeAgo(now - item.createdAt.getTime())}
+                    <SoftText text={timeAgo(now - item.createdAt.getTime())} />
                   </p>
                 </div>
               </li>
@@ -148,13 +148,13 @@ async function SuggestionsView() {
           </ol>
         ) : (
           <p className="mt-6 py-6 text-center font-mono text-[11px] text-[color:var(--term-muted)]">
-            no_requests_yet — be the first
+            <ThemeText hacker="no_requests_yet — be the first" bunny="No requests yet. Be the first! 🐰" />
           </p>
         )}
 
         {added.length > 0 ? (
           <div className="mt-6 border-t border-[color:var(--term-line-soft)] pt-4">
-            <p className="term-label">{"// already_added"}</p>
+            <p className="term-label"><SoftText text="// already_added" /></p>
             <ul className="mt-2 space-y-1.5">
               {added.map((item) => (
                 <li
@@ -177,7 +177,7 @@ type ListedVideo = Awaited<ReturnType<typeof getPublicVideos>>[number];
 
 function VideoGrid({ videos }: { videos: ListedVideo[] }) {
   return (
-    <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+    <ul className="video-grid grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
       {videos.map((video) => {
         const duration = formatDuration(video.durationSec);
         return (
@@ -284,7 +284,7 @@ async function SisView({ videos }: { videos: ListedVideo[] | null }) {
         <VideoGrid videos={videos} />
       ) : (
         <div className="dashboard-card flex min-h-[200px] items-center justify-center p-8 text-center font-mono text-[11px] text-[color:var(--term-muted)]">
-          nothing_here_yet
+          <ThemeText hacker="nothing_here_yet" bunny="Nothing here yet 🐰" />
         </div>
       )}
     </>

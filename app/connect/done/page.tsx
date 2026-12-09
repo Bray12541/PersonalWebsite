@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { ThemeText } from "@/components/public/ThemeText";
 import { TerminalPage } from "@/components/public/TerminalPage";
 
 // Where the Spotify and Discord sign-ins started from Personal Control end up.
@@ -24,9 +25,14 @@ export default async function ConnectDonePage({ searchParams }: Props) {
 
   return (
     <TerminalPage>
-      <p className="term-prompt">personal@localhost:~$ ./connect {name}</p>
+      <p className="term-prompt">
+        <ThemeText hacker={`personal@localhost:~$ ./connect ${name}`} bunny="🐾 Personal Control" />
+      </p>
       <h1 className="terminal-title mt-4 text-[26px] font-bold leading-tight sm:text-[32px]">
-        {result === "connected" ? `${name}_connected` : `${name}_not_connected`}
+        <ThemeText
+          hacker={result === "connected" ? `${name}_connected` : `${name}_not_connected`}
+          bunny={`${name === "discord" ? "Discord" : "Spotify"} ${result === "connected" ? "connected 🎉" : "not connected"}`}
+        />
       </h1>
       <p className="mt-4 max-w-md text-[12px] leading-[1.9] text-[color:var(--term-body)]">
         {message}

@@ -8,6 +8,7 @@ import {
   readWatchProgress,
   saveWatchProgress,
 } from "@/lib/watch-progress";
+import { ThemeText } from "@/components/public/ThemeText";
 
 const SAVE_EVERY_MS = 5_000;
 const HEARTBEAT_MS = 20_000;
@@ -147,7 +148,7 @@ export function VideoPlayer({
             onClick={startOver}
             className="text-[color:var(--accent)] underline-offset-4 hover:underline"
           >
-            start_over
+            <ThemeText hacker="start_over" bunny="Start over" />
           </button>
         </div>
       ) : null}

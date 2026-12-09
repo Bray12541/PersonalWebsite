@@ -1009,6 +1009,8 @@ a.term-link-button:focus-visible {
 
 .photo-lightbox:popover-open {
   display: flex;
+  /* Stays visible even when it lives inside the hidden .dashboard-layout. */
+  visibility: visible;
 }
 
 .photo-lightbox::backdrop {
@@ -3565,5 +3567,120 @@ html[data-music="on"] .live-panel .term-segmented > div {
       border-radius: 18px;
     }
 
+  }
+}
+
+/* Polish pass ------------------------------------------------------------ */
+
+/* Guestbook filler: only where the card is stretched beside the right column. */
+.guestbook-filler {
+  display: none;
+}
+
+@media (min-width: 1181px) {
+  .guestbook-filler {
+    display: flex;
+    flex: 1 1 0;
+    min-height: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    overflow: hidden;
+    padding-top: 12px;
+    color: var(--term-faint);
+    font-size: 12px;
+    text-align: center;
+  }
+
+  .guestbook-filler-bunny {
+    font-size: 44px;
+    line-height: 1;
+    opacity: 0.35;
+    filter: grayscale(0.3);
+  }
+}
+
+/* One column: cards size to their content instead of a fixed minimum. */
+@media (max-width: 1180px) {
+  #about,
+  #listening {
+    min-height: 0;
+  }
+}
+
+/* Movies: the grid comes in quickly, one gentle wave. */
+.dashboard-shell .video-grid .dashboard-card {
+  --boot-delay: 60ms;
+  animation-duration: 600ms;
+}
+
+.dashboard-shell .video-grid > li:nth-child(n + 2) .dashboard-card {
+  --boot-delay: 120ms;
+}
+
+.dashboard-shell .video-grid > li:nth-child(n + 5) .dashboard-card {
+  --boot-delay: 200ms;
+}
+
+.dashboard-shell:not([data-theme="hacker"]) {
+  /* Thicker glass, so the moon and stars don't smudge through the cards. */
+  & .dashboard-card,
+  & .dashboard-card[data-tilt] {
+    background-color: rgb(12 26 56 / 0.86);
+  }
+
+  /* The moon sits in the corner and sets as you scroll down. */
+  & .bunny-moon {
+    top: 7vh;
+    right: max(18px, 2vw);
+    width: 62px;
+    height: 62px;
+    box-shadow:
+      0 0 40px rgb(159 216 255 / 0.45),
+      0 0 110px rgb(94 168 255 / 0.18);
+  }
+
+  @supports (animation-timeline: scroll()) {
+    & .bunny-moon {
+      animation: bunny-moon-set linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 420px;
+    }
+  }
+
+  /* Lightboxes match the night sky. */
+  & .photo-lightbox {
+    background: rgb(6 14 32 / 0.9);
+  }
+
+  & .photo-lightbox-frame {
+    border-color: rgb(127 176 255 / 0.25);
+    border-radius: 20px;
+    background: rgb(12 26 56 / 0.96);
+    box-shadow: 0 30px 80px -20px rgb(0 0 0 / 0.7), 0 0 60px -20px rgb(111 182 255 / 0.45);
+  }
+
+  & .photo-lightbox-frame img {
+    border-radius: 12px;
+  }
+
+  & .setup-photo {
+    border-radius: 14px;
+  }
+}
+
+@keyframes bunny-moon-set {
+  to {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-shell .bunny-moon,
+  .dashboard-shell .setup-photo img {
+    animation: none !important;
+    transition: none !important;
   }
 }
