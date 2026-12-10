@@ -3845,3 +3845,446 @@ html[data-music="on"] .live-panel .term-segmented > div {
     animation: none !important;
   }
 }
+
+/* Bunny theme: living sky and motion ------------------------------------- */
+
+@property --bunny-spin {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.bunny-aurora,
+.bunny-clouds,
+.bunny-shooting,
+.bunny-fireflies {
+  display: none;
+}
+
+.dashboard-shell:not([data-theme="hacker"]) {
+  /* Aurora: two soft colour clouds slowly drifting across the sky. */
+  & .bunny-aurora {
+    display: block;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+
+    & > span {
+      position: absolute;
+      width: 70vmax;
+      height: 45vmax;
+      border-radius: 50%;
+      filter: blur(70px);
+      opacity: 0.32;
+      will-change: transform;
+    }
+
+    & > span:first-child {
+      top: -18vmax;
+      left: -12vmax;
+      background: radial-gradient(closest-side, #3b7dff, transparent);
+      animation: bunny-aurora-a 38s ease-in-out infinite alternate;
+    }
+
+    & > span:last-child {
+      right: -18vmax;
+      bottom: -14vmax;
+      background: radial-gradient(closest-side, #8a6bff, transparent);
+      opacity: 0.24;
+      animation: bunny-aurora-b 46s ease-in-out infinite alternate;
+    }
+  }
+
+  /* Faint clouds drifting left to right. */
+  & .bunny-clouds {
+    display: block;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+
+    & > span {
+      position: absolute;
+      left: 0;
+      width: 260px;
+      height: 70px;
+      border-radius: 999px;
+      background: rgb(170 205 255 / 0.07);
+      filter: blur(14px);
+      animation: bunny-cloud linear infinite;
+    }
+
+    & > span::before,
+    & > span::after {
+      position: absolute;
+      border-radius: 50%;
+      background: inherit;
+      content: "";
+    }
+
+    & > span::before {
+      top: -34px;
+      left: 46px;
+      width: 110px;
+      height: 90px;
+    }
+
+    & > span::after {
+      top: -22px;
+      left: 130px;
+      width: 80px;
+      height: 70px;
+    }
+  }
+
+  /* Shooting stars: a quick streak, then a long pause. */
+  & .bunny-shooting {
+    display: block;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+
+    & > span {
+      position: absolute;
+      width: 130px;
+      height: 2px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #eaf4ff, rgb(234 244 255 / 0));
+      box-shadow: 0 0 8px rgb(191 230 255 / 0.8);
+      opacity: 0;
+      transform: rotate(-35deg);
+      transform-origin: 0 50%;
+      animation: bunny-shoot ease-out infinite;
+    }
+  }
+
+  /* Fireflies drifting up through the page. */
+  & .bunny-fireflies {
+    display: block;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+
+    & > span {
+      position: absolute;
+      bottom: -12px;
+      border-radius: 50%;
+      background: #d9f0ff;
+      box-shadow:
+        0 0 6px 2px rgb(159 216 255 / 0.8),
+        0 0 18px 4px rgb(94 168 255 / 0.35);
+      opacity: 0;
+      animation: bunny-firefly linear infinite;
+      will-change: transform, opacity;
+    }
+  }
+
+  /* Hero: shimmering name, a slowly spinning glow ring, twitchy ears. */
+  & .hero-name {
+    background: linear-gradient(100deg, #eaf4ff 0%, #9fd8ff 30%, #ffffff 45%, #b9a8ff 65%, #eaf4ff 100%);
+    background-size: 220% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: none;
+    filter: drop-shadow(0 0 18px rgb(111 182 255 / 0.45));
+    animation: bunny-shimmer 7s ease-in-out infinite;
+  }
+
+  & .dashboard-avatar-ring {
+    background: conic-gradient(from var(--bunny-spin), #bfe6ff, #3b7dff, #b892ff, #6fb6ff, #bfe6ff);
+    animation: bunny-spin 9s linear infinite;
+  }
+
+  & .bunny-ear-left {
+    --ear-tilt: -16deg;
+  }
+
+  & .bunny-ear-right {
+    --ear-tilt: 16deg;
+  }
+
+  & .bunny-ear {
+    transform-origin: 50% 95%;
+    animation: bunny-ear-twitch 7s ease-in-out infinite;
+  }
+
+  & .bunny-ear-right {
+    animation-delay: 0.18s;
+  }
+
+  & .bunny-ears {
+    display: inline-block;
+    animation: bunny-bob 2.8s ease-in-out infinite;
+  }
+
+  /* Cards: a glowing border runs around the edge while you hover. */
+  & .dashboard-card::before {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    padding: 1.5px;
+    border-radius: inherit;
+    background: conic-gradient(
+      from var(--bunny-spin),
+      transparent 0 55%,
+      #6fb6ff 70%,
+      #e6f3ff 78%,
+      #b892ff 86%,
+      transparent 100%
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0;
+    content: "";
+    pointer-events: none;
+    transition: opacity 400ms ease;
+    animation: bunny-spin 3.5s linear infinite paused;
+  }
+
+  & .dashboard-card:hover::before {
+    opacity: 1;
+    animation-play-state: running;
+  }
+
+  & .dashboard-card:hover .term-card-icon {
+    animation: bunny-wiggle 700ms ease-in-out;
+  }
+
+  & .term-card-icon {
+    transition: box-shadow 300ms ease, background-color 300ms ease;
+  }
+
+  & .dashboard-card:hover .term-card-icon {
+    box-shadow: 0 0 18px rgb(111 182 255 / 0.45);
+  }
+
+  /* Buttons: a light sweep on hover. */
+  & .term-button,
+  & .movies-tab {
+    background-image: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.22) 50%, transparent 65%);
+    background-position: 130% 0;
+    background-repeat: no-repeat;
+    background-size: 250% 100%;
+    transition:
+      background-position 700ms ease,
+      border-color 200ms ease,
+      color 200ms ease,
+      transform 200ms ease;
+  }
+
+  & .term-button:hover,
+  & .movies-tab:hover {
+    background-position: -30% 0;
+    transform: translateY(-1px);
+  }
+
+  /* Carrot likes pop when liked. */
+  & .like-button[data-liked] .like-carrot {
+    animation: bunny-carrot-pop 520ms cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+
+  /* Live dots breathe. */
+  & .terminal-led {
+    animation: bunny-breathe-glow 2.4s ease-in-out infinite;
+  }
+
+  /* Photos and posters zoom gently on hover. */
+  & .gallery-tile img,
+  & .video-grid img {
+    transition: transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  & .gallery-tile:hover img,
+  & .video-grid a:hover img {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes bunny-aurora-a {
+  to {
+    transform: translate(22vmax, 12vmax) scale(1.15);
+  }
+}
+
+@keyframes bunny-aurora-b {
+  to {
+    transform: translate(-20vmax, -10vmax) scale(0.9);
+  }
+}
+
+@keyframes bunny-cloud {
+  from {
+    transform: translateX(-320px);
+  }
+  to {
+    transform: translateX(calc(100vw + 320px));
+  }
+}
+
+@keyframes bunny-shoot {
+  0% {
+    opacity: 0;
+    transform: rotate(-35deg) translateX(0);
+  }
+  2% {
+    opacity: 1;
+  }
+  7% {
+    opacity: 0;
+    transform: rotate(-35deg) translateX(-360px);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(-35deg) translateX(-360px);
+  }
+}
+
+@keyframes bunny-firefly {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  10% {
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 0.35;
+    transform: translate(var(--drift, 40px), -50vh);
+  }
+  75% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--drift, 40px) * -0.5), -105vh);
+  }
+}
+
+@keyframes bunny-shimmer {
+  0%,
+  100% {
+    background-position: 100% 0;
+  }
+  50% {
+    background-position: 0% 0;
+  }
+}
+
+@keyframes bunny-spin {
+  to {
+    --bunny-spin: 360deg;
+  }
+}
+
+@keyframes bunny-ear-twitch {
+  0%,
+  86%,
+  100% {
+    transform: rotate(var(--ear-tilt, 0deg));
+  }
+  89% {
+    transform: rotate(calc(var(--ear-tilt, 0deg) * 1.9));
+  }
+  92% {
+    transform: rotate(var(--ear-tilt, 0deg));
+  }
+  95% {
+    transform: rotate(calc(var(--ear-tilt, 0deg) * 1.5));
+  }
+}
+
+@keyframes bunny-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  50% {
+    transform: translateY(-4px) rotate(-6deg);
+  }
+}
+
+@keyframes bunny-wiggle {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(-10deg) scale(1.08);
+  }
+  50% {
+    transform: rotate(8deg) scale(1.08);
+  }
+  75% {
+    transform: rotate(-4deg);
+  }
+}
+
+@keyframes bunny-carrot-pop {
+  0% {
+    transform: scale(0.6) rotate(0);
+  }
+  60% {
+    transform: scale(1.45) rotate(-20deg);
+  }
+  100% {
+    transform: rotate(-12deg) scale(1.15);
+  }
+}
+
+@keyframes bunny-breathe-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 4px rgb(111 182 255 / 0.5);
+  }
+  50% {
+    box-shadow: 0 0 12px rgb(159 216 255 / 0.95);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bunny-aurora > span,
+  .bunny-clouds,
+  .bunny-shooting,
+  .bunny-fireflies {
+    animation: none !important;
+    display: none !important;
+  }
+
+  .dashboard-shell .hero-name,
+  .dashboard-shell .dashboard-avatar-ring,
+  .dashboard-shell .bunny-ear,
+  .dashboard-shell .bunny-ears,
+  .dashboard-shell .dashboard-card::before,
+  .dashboard-shell .term-card-icon,
+  .dashboard-shell .like-carrot,
+  .dashboard-shell .terminal-led {
+    animation: none !important;
+  }
+
+  .dashboard-shell .term-button,
+  .dashboard-shell .movies-tab,
+  .dashboard-shell .gallery-tile img,
+  .dashboard-shell .video-grid img {
+    transition: none !important;
+  }
+}
+
+/* The firefly layer sits above the cards, so keep them soft. */
+.bunny-fireflies-layer {
+  display: none;
+}
+
+.dashboard-shell:not([data-theme="hacker"]) .bunny-fireflies-layer {
+  display: block;
+  opacity: 0.75;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bunny-fireflies-layer {
+    display: none !important;
+  }
+}

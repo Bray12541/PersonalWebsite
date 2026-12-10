@@ -134,7 +134,7 @@ export function ProfileHero({
                   />
                 </p>
                 <h1 className="terminal-title mt-2.5 flex items-baseline gap-1 text-[34px] font-bold leading-[1.02] sm:text-[46px] lg:text-[56px]">
-                  <span className="min-w-0 break-words">{profile.displayName}</span>
+                  <span className="hero-name min-w-0 break-words">{profile.displayName}</span>
                   <span aria-hidden="true" className="terminal-caret" />
                   <span aria-hidden="true" className="bunny-ears t-bunny">🐇</span>
                 </h1>
