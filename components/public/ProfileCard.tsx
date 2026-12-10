@@ -13,6 +13,7 @@ import { PlayingCard } from "@/components/public/PlayingCard";
 import { ProfileHero } from "@/components/public/ProfileHero";
 import { RecentGames } from "@/components/public/RecentGames";
 import { SetupCard } from "@/components/public/SetupCard";
+import { WeatherCard } from "@/components/public/WeatherCard";
 import { StatusLog } from "@/components/public/StatusLog";
 import { TerminalBackdrop } from "@/components/public/TerminalBackdrop";
 import { TerminalFx } from "@/components/public/TerminalFx";
@@ -110,7 +111,12 @@ export function ProfileCard({ profile }: ProfileCardProps) {
             </div>
 
             <div className="dashboard-row-secondary">
-              {show("guestbook") ? <Guestbook /> : null}
+              {show("guestbook") || show("weather") ? (
+                <div className="dashboard-left">
+                  {show("guestbook") ? <Guestbook /> : null}
+                  {show("weather") ? <WeatherCard /> : null}
+                </div>
+              ) : null}
               {show("setup") || show("playing") || show("recent") || show("latestVideo") ? (
                 <div className="dashboard-stack">
                   {show("setup") ? <SetupCard profile={profile} /> : null}

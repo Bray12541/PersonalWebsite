@@ -4288,3 +4288,144 @@ html[data-music="on"] .live-panel .term-segmented > div {
     display: none !important;
   }
 }
+
+/* Weather card, under the guestbook. -------------------------------------- */
+
+.dashboard-left {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.dashboard-left > #guestbook {
+  flex: 1 1 auto;
+}
+
+.dashboard-left > .weather-card {
+  flex: 0 0 auto;
+}
+
+@media (min-width: 1181px) and (min-height: 930px) {
+  .dashboard-left {
+    gap: 16px;
+  }
+
+  .dashboard-left > #guestbook {
+    min-height: 0;
+  }
+}
+
+.weather-temp {
+  font-size: 48px;
+  text-shadow: 0 0 26px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.weather-unit {
+  margin-left: 2px;
+  font-size: 18px;
+  vertical-align: top;
+  color: var(--term-accent);
+}
+
+.weather-emoji {
+  font-size: 44px;
+  line-height: 1;
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--accent) 40%, transparent));
+  animation: weather-bob 4s ease-in-out infinite;
+}
+
+.weather-stat {
+  border: 1px solid var(--term-line-soft);
+  border-radius: 4px;
+  padding: 7px 9px;
+  background: rgb(0 0 0 / 0.18);
+}
+
+/* Snow drifts and rain streaks inside the card, matching the real sky. */
+.weather-fall {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+
+  & > span {
+    position: absolute;
+    top: -16px;
+    color: #eaf4ff;
+    font-size: 11px;
+    opacity: 0.55;
+    animation: weather-snow linear infinite;
+  }
+}
+
+.weather-card[data-weather="rain"] .weather-fall > span,
+.weather-card[data-weather="storm"] .weather-fall > span {
+  width: 1px;
+  height: 16px;
+  background: linear-gradient(transparent, rgb(159 216 255 / 0.6));
+  animation-name: weather-rain;
+}
+
+.weather-card[data-weather="storm"] {
+  animation: weather-flash 9s steps(1, end) infinite;
+}
+
+@keyframes weather-bob {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes weather-snow {
+  to {
+    transform: translate(24px, 360px) rotate(160deg);
+    opacity: 0;
+  }
+}
+
+@keyframes weather-rain {
+  to {
+    transform: translate(-30px, 380px);
+  }
+}
+
+@keyframes weather-flash {
+  0%,
+  100% {
+    filter: none;
+  }
+  96% {
+    filter: brightness(1.5);
+  }
+  97% {
+    filter: none;
+  }
+  98% {
+    filter: brightness(1.3);
+  }
+}
+
+.dashboard-shell:not([data-theme="hacker"]) {
+  & .weather-stat {
+    border-radius: 12px;
+    border-color: transparent;
+    background: rgb(6 13 31 / 0.55);
+  }
+
+  & .weather-temp {
+    color: #eaf4ff;
+    font-weight: 800;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .weather-emoji,
+  .weather-card[data-weather="storm"] {
+    animation: none !important;
+  }
+
+  .weather-fall {
+    display: none;
+  }
+}

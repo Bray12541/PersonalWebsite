@@ -78,6 +78,10 @@ before finishing a change. Database work: `bun run db:migrate`, `bun run db:seed
   `lib/presence.ts`, Spotify's desktop fallback and app icons read that report
   instead of the host's own Windows session. The host updates itself from
   GitHub with `deploy/update-site.ps1` (rolls back a failed build).
+- `lib/weather.ts` is server-only: the weather card (`WeatherCard`, under the
+  guestbook) reads Open-Meteo (no key) for the town set in the app's Customize
+  tab (`weather.set`, stored privately in control settings), caches it for 15
+  minutes and passes on only the state, never the town or coordinates.
 - `lib/spotify.ts` is server-only. It owns the Spotify refresh token and the shared,
   briefly cached now-playing state. Never select `spotifyRefreshToken` outside it,
   the OAuth callback and the disconnect action; public code only sees
@@ -105,7 +109,7 @@ before finishing a change. Database work: `bun run db:migrate`, `bun run db:seed
   through the `design.get`, `design.update` and `profile.update` actions.
   It also owns
   `.data/control-settings.json` (maintenance mode, pause games, pause live
-  Spotify, custom status, pause video queue), which `lib/presence.ts`,
+  Spotify, custom status, pause video queue, the weather town), which `lib/presence.ts`,
   `lib/game-activity.ts`, `lib/spotify.ts`, `lib/videos.ts` and the public
   pages read. `lib/control-data.ts` holds its reads, backup and restore.
 - Keep `lib/validation.ts` free of React and icon imports — it is shared by forms.

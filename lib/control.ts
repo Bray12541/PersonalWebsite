@@ -11,7 +11,7 @@ import path from "node:path";
 //   through the Cloudflare tunnel.
 // - .data/control-settings.json: switches the app flips (maintenance mode,
 //   pause game detection, pause live Spotify, a custom status, pause the video
-//   queue). The site re-reads it every couple of seconds, so no restart.
+//   queue) and the weather card's town. The site re-reads it every couple of seconds, so no restart.
 
 const DATA_DIR = path.join(process.cwd(), ".data");
 const TOKEN_FILE = path.join(DATA_DIR, "control-token");
@@ -27,6 +27,8 @@ export type ControlSettings = {
   /** Epoch ms when the custom status ends; null keeps it until cleared. */
   customStatusUntil: number | null;
   videoQueuePaused: boolean;
+  /** Town the weather card uses. Private: never sent to visitors. */
+  weatherPlace: string | null;
 };
 
 export const DEFAULT_CONTROL_SETTINGS: ControlSettings = {
@@ -37,6 +39,7 @@ export const DEFAULT_CONTROL_SETTINGS: ControlSettings = {
   customStatus: null,
   customStatusUntil: null,
   videoQueuePaused: false,
+  weatherPlace: null,
 };
 
 let cached: { value: ControlSettings; at: number } | null = null;
@@ -59,6 +62,10 @@ function clean(raw: unknown): ControlSettings {
         ? value.customStatusUntil
         : null,
     videoQueuePaused: value.videoQueuePaused === true,
+    weatherPlace:
+      typeof value.weatherPlace === "string" && value.weatherPlace.trim()
+        ? value.weatherPlace.trim().slice(0, 80)
+        : null,
   };
 }
 

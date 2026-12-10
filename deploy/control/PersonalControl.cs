@@ -1338,6 +1338,7 @@ namespace PersonalControl
         static readonly string[][] SiteSections = {
             new[] { "ticker", "Live ticker" }, new[] { "tasklist", "Open apps" }, new[] { "stats", "System gauges" },
             new[] { "about", "About me" }, new[] { "music", "Currently listening" }, new[] { "guestbook", "Guestbook" },
+            new[] { "weather", "Weather" },
             new[] { "setup", "My setup" }, new[] { "playing", "Currently playing" }, new[] { "recent", "Recently played" },
             new[] { "latestVideo", "Latest upload" }, new[] { "photos", "Photo wall" }, new[] { "log", "Status log" },
         };
@@ -1348,7 +1349,8 @@ namespace PersonalControl
         static readonly string[] TintIds = { "terminal", "mono", "original" };
         static readonly string[] ThemeIds = { "bunny", "hacker" };
 
-        TextBox cName, cAccent, cAvatar, cBanner, cBio, cTagline, cAnnounce, cAnnounceUrl;
+        TextBox cName, cAccent, cAvatar, cBanner, cBio, cTagline, cAnnounce, cAnnounceUrl, cWeatherPlace;
+        Label weatherNote;
         TextBox pTitle, pImage, pLink, pLinkLabel, pBody;
         ComboBox cBackground, cTint, cTheme;
         CheckBox cGlow;
@@ -1402,12 +1404,20 @@ namespace PersonalControl
             }
 
             // Sections
-            var sections = AddCard(scroll, 20, 428, w, 136, "Sections to show");
+            var sections = AddCard(scroll, 20, 428, w, 166, "Sections to show");
             for (int i = 0; i < SiteSections.Length; i++)
                 sectionChecks[SiteSections[i][0]] = AddCheck(sections, SiteSections[i][1], 12 + (i % 4) * 176, 34 + (i / 4) * 30, delegate { });
 
+            // Weather (the town stays private: the site only shows the state)
+            var weather = AddCard(scroll, 20, 606, w, 104, "Weather card (only the state is shown, never the town)");
+            AddLabel(weather, "Your town", 12, 38, Ui.Muted, Ui.Small);
+            cWeatherPlace = AddText(weather, 100, 34, 300, "e.g. Scranton, PA (empty turns the card off)");
+            cWeatherPlace.MaxLength = 80;
+            AddButton(weather, "Save town", 412, 30, 120, delegate { SaveWeatherPlace(); }, true);
+            weatherNote = AddLabel(weather, "", 12, 72, Ui.Muted, Ui.Small);
+
             // Custom panels
-            var panels = AddCard(scroll, 20, 576, w, 300, "Your own panels (shown below the dashboard)");
+            var panels = AddCard(scroll, 20, 722, w, 300, "Your own panels (shown below the dashboard)");
             panelList = new ListBox { Location = new Point(12, 34), Size = new Size(200, 214), BackColor = Ui.Back, ForeColor = Ui.Text, BorderStyle = BorderStyle.FixedSingle, IntegralHeight = false };
             panelList.SelectedIndexChanged += delegate { SelectPanel(panelList.SelectedIndex); };
             panels.Controls.Add(panelList);
@@ -1424,13 +1434,40 @@ namespace PersonalControl
             pTitle.TextChanged += delegate { if (!bindingPanel && editingPanel >= 0) { StorePanel(); panelList.Items[editingPanel] = PanelLabel(customPanels[editingPanel]); } };
             SetPanelEditor(false);
 
-            scroll.Controls.Add(new Panel { Location = new Point(20, 886), Size = new Size(1, 10) });
+            scroll.Controls.Add(new Panel { Location = new Point(20, 1032), Size = new Size(1, 10) });
 
             // Footer
             customizeNote = AddLabel(page, "Loading…", 22, 600, Ui.Muted, Ui.Small);
             AddButton(page, "Open site", ContentWidth - 362, 592, 110, delegate { OpenSite("/"); }, false);
             AddButton(page, "Reload", ContentWidth - 246, 592, 90, delegate { LoadDesign(); }, false);
             AddButton(page, "Save look & layout", ContentWidth - 150, 592, 170, delegate { SaveDesign(); }, true);
+        }
+
+        void SaveWeatherPlace()
+        {
+            var place = cWeatherPlace.Text.Trim();
+            weatherNote.Text = "Checking…";
+            weatherNote.ForeColor = Ui.Muted;
+            var payload = new Dictionary<string, object> { { "action", "weather.set" }, { "place", place } };
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                var result = api.Post(payload);
+                var error = api.LastError;
+                BeginInvoke(new Action(delegate
+                {
+                    if (result == null || !Json.Bool(result, "ok"))
+                    {
+                        weatherNote.Text = result != null ? (Json.Str(result, "error") ?? "That didn't work.") : "That didn't work: " + error;
+                        weatherNote.ForeColor = Ui.Amber;
+                        return;
+                    }
+                    var region = Json.Str(result, "region");
+                    weatherNote.Text = region == null
+                        ? "Weather card turned off."
+                        : "Saved: using " + (Json.Str(result, "place") ?? place) + ". Visitors only see \"" + region + "\".";
+                    weatherNote.ForeColor = Ui.Muted;
+                }));
+            });
         }
 
         void PickAccent()
@@ -1557,6 +1594,8 @@ namespace PersonalControl
                 cAnnounceUrl.Text = Json.Str(design, "announcementUrl") ?? "";
                 cTint.SelectedIndex = Math.Max(0, Array.IndexOf(TintIds, Json.Str(design, "bannerTint")));
                 cTheme.SelectedIndex = Math.Max(0, Array.IndexOf(ThemeIds, Json.Str(design, "theme")));
+                cWeatherPlace.Text = Json.Str(result, "weatherPlace") ?? "";
+                weatherNote.Text = cWeatherPlace.Text.Length > 0 ? "Weather is on." : "No town set: the weather card is hidden.";
                 var off = Json.Arr(design, "effectsOff").Select(v => Convert.ToString(v)).ToList();
                 foreach (var pair in effectChecks) pair.Value.Checked = !off.Contains(pair.Key);
                 var hidden = Json.Arr(design, "hidden").Select(v => Convert.ToString(v)).ToList();

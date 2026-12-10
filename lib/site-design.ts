@@ -11,6 +11,7 @@ export const SECTIONS = [
   { id: "about", label: "About me" },
   { id: "music", label: "Currently listening" },
   { id: "guestbook", label: "Guestbook" },
+  { id: "weather", label: "Weather" },
   { id: "setup", label: "My setup" },
   { id: "playing", label: "Currently playing" },
   { id: "recent", label: "Recently played" },

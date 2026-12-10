@@ -12,6 +12,7 @@ import {
   restoreBackup,
 } from "@/lib/control-data";
 import { db } from "@/lib/db";
+import { findWeatherPlace, resetWeatherCache } from "@/lib/weather";
 import { resetGameActivityCache } from "@/lib/game-activity";
 import { parseGameProcesses } from "@/lib/game-processes";
 import { parseDesign, siteDesignSchema } from "@/lib/site-design";
@@ -67,6 +68,8 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("videos.cancel"), id: z.string().min(1).max(64) }),
   z.object({ action: z.literal("backup.export") }),
   z.object({ action: z.literal("design.get") }),
+  // The weather card's town ("" turns the card off). Kept private.
+  z.object({ action: z.literal("weather.set"), place: z.string().trim().max(80) }),
   z.object({
     action: z.literal("design.update"),
     // The whole design: the app always sends every field.
@@ -187,7 +190,25 @@ export async function POST(request: Request) {
         profile: rest,
         design: parseDesign(design),
         backgrounds: BACKGROUND_IDS,
+        weatherPlace: readControlSettings().weatherPlace ?? "",
       });
+    }
+
+    case "weather.set": {
+      if (!input.place) {
+        writeControlSettings({ weatherPlace: null });
+        resetWeatherCache();
+        revalidatePublic();
+        return Response.json({ ok: true, region: null });
+      }
+      const found = await findWeatherPlace(input.place);
+      if (!found) {
+        return Response.json({ ok: false, error: "Couldn't find that town. Try the nearest bigger town." });
+      }
+      writeControlSettings({ weatherPlace: input.place });
+      resetWeatherCache();
+      revalidatePublic();
+      return Response.json({ ok: true, region: found.region, place: found.name });
     }
 
     case "design.update": {
