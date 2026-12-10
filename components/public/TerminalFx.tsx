@@ -9,8 +9,10 @@ import {
   useState,
 } from "react";
 
+import { ThemeText } from "@/components/public/ThemeText";
 import { terminalUser } from "@/lib/boot";
 import { startMatrixRain } from "@/lib/matrix-rain";
+import { startNightSky } from "@/lib/night-sky";
 import { prefersReducedMotion, useBootDone } from "@/lib/use-boot-done";
 
 type TerminalFxProps = {
@@ -182,6 +184,7 @@ export function TerminalFx({ name }: TerminalFxProps) {
   const [breach, setBreach] = useState(false);
   const [saver, setSaver] = useState<"off" | "on" | "wake">("off");
   const [clock, setClock] = useState("");
+  const [softClock, setSoftClock] = useState("");
 
   const later = useCallback((fn: () => void, ms: number) => {
     timersRef.current.push(window.setTimeout(fn, ms));
@@ -729,14 +732,21 @@ export function TerminalFx({ name }: TerminalFxProps) {
 
   useEffect(() => {
     if (saver !== "on") return;
-    const tick = () =>
-      setClock(new Date().toLocaleTimeString("en-US", { hour12: false }));
+    const tick = () => {
+      const now = new Date();
+      setClock(now.toLocaleTimeString("en-US", { hour12: false }));
+      setSoftClock(now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }));
+    };
     tick();
     const interval = window.setInterval(tick, 1_000);
     const canvas = saverCanvasRef.current;
+    // The bunny theme gets a starry night sky; the hacker theme keeps the rain.
+    const bunny = document.querySelector('.dashboard-shell[data-theme="hacker"]') === null;
     const stop =
       canvas && !prefersReducedMotion()
-        ? startMatrixRain(canvas, { size: 18, fade: 0.06 })
+        ? bunny
+          ? startNightSky(canvas)
+          : startMatrixRain(canvas, { size: 18, fade: 0.06 })
         : () => {};
     return () => {
       window.clearInterval(interval);
@@ -839,10 +849,25 @@ export function TerminalFx({ name }: TerminalFxProps) {
       {saver !== "off" ? (
         <div className="fx-saver" data-phase={saver} aria-hidden="true">
           <canvas ref={saverCanvasRef} className="fx-saver-rain" />
+          <div className="fx-saver-moon" />
+          <div className="fx-saver-hill">
+            <span className="fx-saver-bunny">🐰</span>
+            <span className="fx-saver-zzz">
+              <span>z</span>
+              <span>z</span>
+              <span>z</span>
+            </span>
+          </div>
           <div className="fx-saver-text">
-            <p className="fx-saver-user">{user}@terminal // idle</p>
-            <p className="fx-saver-clock">{clock}</p>
-            <p className="fx-saver-hint">move to wake</p>
+            <p className="fx-saver-user">
+              <ThemeText hacker={`${user}@terminal // idle`} bunny="🌙 shh… the bunny is napping" />
+            </p>
+            <p className="fx-saver-clock">
+              <ThemeText hacker={clock} bunny={softClock} />
+            </p>
+            <p className="fx-saver-hint">
+              <ThemeText hacker="move to wake" bunny="wiggle your mouse to wake it up" />
+            </p>
           </div>
         </div>
       ) : null}

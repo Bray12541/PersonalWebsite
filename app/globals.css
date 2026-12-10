@@ -3684,3 +3684,164 @@ html[data-music="on"] .live-panel .term-segmented > div {
     transition: none !important;
   }
 }
+
+/* Bunny idle screen ------------------------------------------------------ */
+
+.fx-saver-moon,
+.fx-saver-hill {
+  display: none;
+}
+
+.dashboard-shell:not([data-theme="hacker"]) {
+  & .fx-saver {
+    background:
+      radial-gradient(ellipse 80% 60% at 50% 115%, rgb(43 92 178 / 0.55), transparent 70%),
+      linear-gradient(180deg, #040a1a 0%, #0a1630 55%, #10264f 100%);
+    color: #cfe3ff;
+  }
+
+  & .fx-saver[data-phase="wake"] {
+    animation: bunny-saver-wake 500ms ease forwards;
+  }
+
+  & .fx-saver-rain {
+    opacity: 1;
+  }
+
+  & .fx-saver-moon {
+    display: block;
+    position: absolute;
+    top: 11vh;
+    right: 13vw;
+    width: clamp(64px, 8vw, 110px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle at 36% 34%, #ffffff, #eaf4ff 55%, #cfe3ff);
+    box-shadow:
+      0 0 70px rgb(159 216 255 / 0.5),
+      0 0 180px rgb(94 168 255 / 0.22);
+  }
+
+  /* A soft hill with the bunny asleep on top. */
+  & .fx-saver-hill {
+    display: block;
+    position: absolute;
+    bottom: -18vh;
+    left: 50%;
+    width: 140vw;
+    height: 34vh;
+    border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+    background: linear-gradient(180deg, #13295a, #0a1630 70%);
+    box-shadow: 0 -1px 0 rgb(127 176 255 / 0.25), 0 -30px 80px -40px rgb(111 182 255 / 0.4);
+    transform: translateX(-50%);
+  }
+
+  & .fx-saver-bunny {
+    display: block;
+    position: absolute;
+    top: -46px;
+    left: 50%;
+    font-size: 52px;
+    line-height: 1;
+    filter: drop-shadow(0 0 16px rgb(159 216 255 / 0.4));
+    transform: translateX(-50%);
+    transform-origin: 50% 100%;
+    animation: bunny-breathe 3.6s ease-in-out infinite;
+  }
+
+  & .fx-saver-zzz {
+    display: block;
+    position: absolute;
+    top: -78px;
+    left: calc(50% + 30px);
+    color: #9fd8ff;
+    font-weight: 800;
+
+    & > span {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      opacity: 0;
+      animation: bunny-zzz 3.6s ease-in-out infinite;
+    }
+
+    & > span:nth-child(2) {
+      font-size: 1.25em;
+      animation-delay: 1.2s;
+    }
+
+    & > span:nth-child(3) {
+      font-size: 1.5em;
+      animation-delay: 2.4s;
+    }
+  }
+
+  & .fx-saver-text {
+    gap: 14px;
+    padding-bottom: 8vh;
+    font-family: var(--font-nunito), ui-rounded, system-ui, sans-serif;
+  }
+
+  & .fx-saver-user {
+    color: #9fd8ff;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: none;
+  }
+
+  & .fx-saver-clock {
+    padding: 0;
+    background: none;
+    color: #eaf4ff;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    text-shadow: 0 0 40px rgb(111 182 255 / 0.55);
+  }
+
+  & .fx-saver-hint {
+    color: rgb(207 227 255 / 0.55);
+    font-size: 13px;
+    letter-spacing: 0.03em;
+    text-transform: none;
+  }
+}
+
+@keyframes bunny-breathe {
+  0%,
+  100% {
+    transform: translateX(-50%) scale(1, 1);
+  }
+  50% {
+    transform: translateX(-50%) scale(1.04, 0.96);
+  }
+}
+
+@keyframes bunny-zzz {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(26px, -48px);
+  }
+}
+
+@keyframes bunny-saver-wake {
+  to {
+    opacity: 0;
+    filter: blur(8px);
+    transform: scale(1.03);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-saver-bunny,
+  .fx-saver-zzz > span {
+    animation: none !important;
+  }
+}
