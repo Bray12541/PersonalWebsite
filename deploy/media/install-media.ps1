@@ -81,4 +81,4 @@ Write-Host ""
 Write-Host "MEDIA_SECRET (the host PC's setup asks for it; treat it like a password):" -ForegroundColor Cyan
 Write-Host $secret
 Write-Host ""
-Write-Host "Drop movies into: $(Read-EnvValue $envFile 'VIDEO_DIR')\inbox   (inbox\sis for Sis Movies)" -ForegroundColor Cyan
+Write-Host "Drop movies into: $(Read-EnvValue $envFile 'VIDEO_DIR')\inbox" -ForegroundColor Cyan

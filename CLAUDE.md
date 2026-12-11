@@ -34,12 +34,10 @@ before finishing a change. Database work: `bun run db:migrate`, `bun run db:seed
   rate limited, with visitors stored only as salted hashes (`lib/visitor.ts`).
   `suggestMovieAction` (public) takes Movies & more suggestions with the
   guestbook's protections; repeating an open title becomes a +1 for it.
-  `unlockSisMoviesAction` in `app/movies/actions.ts` (public) checks the Sis
-  Movies password (scrypt hash on `Profile`, set in the app's Movies tab) with a
-  per-visitor rate limit and sets an HMAC cookie (`lib/sis-movies.ts`).
-  Videos with `sisOnly` never appear in public lists, the terminal or the
-  Latest upload card; their page, stream, poster and likes require that
-  cookie. The app's Visitors tab also shows the watch log (Who's watching):
+  The password-locked Sis Movies tab was removed. `Video.sisOnly` and
+  `Profile.sisPasswordHash` remain only for old backups: nothing sets them, and
+  every public video query must keep its `sisOnly: false` filter so restored
+  private videos stay hidden. The app's Visitors tab also shows the watch log (Who's watching):
   per-viewer IP, country, device, which video and where they stopped, fed by
   the `/movies/watching` heartbeat and kept in `lib/watching.ts`
   (`.data/watch-log.json`, 7 days); public code still only gets counts.
@@ -58,12 +56,17 @@ before finishing a change. Database work: `bun run db:migrate`, `bun run db:seed
   (Movies & more). Videos arrive from the app in 16 MB chunks through
   `app/api/control/upload/` (Cloudflare caps one request at 100 MB), guarded
   like the rest of `/api/control`. ffmpeg then keeps, remuxes or transcodes each file to a
-  browser-playable MP4/WebM in a single background queue; `instrumentation.ts`
+  browser-playable MP4/WebM in one background queue, shared through `globalThis`
+  (up to two full conversions and two lighter jobs at once); `instrumentation.ts`
   resumes conversions a restart interrupted. `/movies` and `/movies/[id]` are
   public and only serve videos that are visible and ready (Range streaming).
   While a video plays, `VideoPlayer` sends a heartbeat to `/movies/watching`;
-  `lib/watching.ts` keeps only in-memory counts per video (hashed visitors,
-  45-second window), and Sis Movies counts are only returned once unlocked.
+  public code only gets live counts per video and one total (45-second window).
+  The Watch tab groups videos by category (`lib/movie-categories.ts`, filtered
+  with `?category=`): `Video.category` is the owner's choice in the app's Movies
+  tab, and unset videos are sorted by title. Episodes titled
+  "Series · S01E02 · Name" are grouped by series and season
+  (`lib/episode-groups.ts`).
   `/movies?tab=suggestions` lists visitor suggestions (`MovieSuggestion`:
   open / added / declined, managed in the app's Suggestions tab).
 - Split hosting (`deploy/MOVING.md`): with `MEDIA_URL` and `MEDIA_SECRET` set,
@@ -72,7 +75,7 @@ before finishing a change. Database work: `bun run db:migrate`, `bun run db:seed
   site never stores or streams video then: `lib/media.ts` signs 12-hour links
   to the movie server after the usual checks, and sends it signed commands
   (delete, cancel, retry, app icon). The movie server converts files dropped
-  into `VIDEO_DIR\inbox` (`inbox\sis` for Sis Movies) and reports to the
+  into `VIDEO_DIR\inbox` and reports to the
   signed `/api/media` route, which also takes its PC report every 3 s
   (`lib/pc-report.ts`, memory only). `lib/system.ts`, `lib/processes.ts`,
   `lib/presence.ts`, Spotify's desktop fallback and app icons read that report
@@ -93,6 +96,9 @@ before finishing a change. Database work: `bun run db:migrate`, `bun run db:seed
   `/api/apps/icon/[name]`) shows only apps on the approved `trackedApps`
   list (`lib/tracked-apps.ts`, edited in the app's Profile tab): never window
   titles, paths or any other process. An empty list hides the panel.
+  Anti-cheat hides some games' paths (Rust): those are listed by executable
+  name with a null `path`, only while a window is open, and
+  `matchCatalogGame` accepts a bare name only if it belongs to one game.
 - `lib/control.ts` (server-only) guards `/api/control`, the private API for the
   Personal Control app (`deploy/control/`): loopback only, no Cloudflare
   headers, and the key in `.data/control-token`. Friends' copies of the app
@@ -118,8 +124,7 @@ before finishing a change. Database work: `bun run db:migrate`, `bun run db:seed
 
 There is no web login. Every owner-only route or mutation must check
 `controlAuthorized()` first; don't add pages that edit content on the public
-site. Hub access keys and the control key are secrets: never log them. The
-Sis Movies password uses scrypt via `lib/auth/password.ts`.
+site. Hub access keys and the control key are secrets: never log them.
 
 ## UI conventions
 
