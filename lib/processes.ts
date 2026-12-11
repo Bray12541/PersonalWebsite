@@ -18,17 +18,20 @@ const SNAPSHOT_TTL_MS = 4_000;
 export type RunningProcess = {
   /** Lower-case executable name, e.g. "robloxplayerbeta.exe". */
   name: string;
+  /** Null when Windows hides it: anti-cheat protects some games (Rust). */
   path: string | null;
   startedAt: number | null;
   /** True when the process owns a visible top-level window. */
   hasWindow: boolean;
 };
 
+// Programs with a hidden path are listed by name, but only with a window open.
 const SCRIPT =
-  "Get-Process | Where-Object { $_.Path } | ForEach-Object { " +
+  "Get-Process | Where-Object { $_.Path -or $_.MainWindowHandle -ne 0 } | ForEach-Object { " +
   "$t = try { $_.StartTime.ToUniversalTime().ToString('o') } catch { '' }; " +
   "$w = if ($_.MainWindowHandle -ne 0) { '1' } else { '0' }; " +
-  "\"$($_.Path)|$t|$w\" }";
+  "$p = if ($_.Path) { $_.Path } else { $_.ProcessName + '.exe' }; " +
+  "\"$p|$t|$w\" }";
 
 async function snapshot(): Promise<RunningProcess[] | null> {
   // Split hosting: the owner's PC reports its programs (none while it's off).
@@ -52,7 +55,7 @@ async function snapshot(): Promise<RunningProcess[] | null> {
     if (!name) continue;
     running.push({
       name,
-      path: filePath,
+      path: /[\\/]/.test(filePath) ? filePath : null,
       startedAt: Number.isFinite(time) ? time : null,
       hasWindow,
     });

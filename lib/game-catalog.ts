@@ -169,7 +169,10 @@ export function ensureGameCatalog() {
   });
 }
 
-/** Look up a running program by its full path. */
+/**
+ * Look up a running program by its full path, or by its bare executable name
+ * when Windows hides the path (anti-cheat does that for games like Rust).
+ */
 export function matchCatalogGame(executablePath: string): CatalogGame | null {
   if (!index) return null;
 
@@ -180,11 +183,17 @@ export function matchCatalogGame(executablePath: string): CatalogGame | null {
   const candidates = index.get(name);
   if (!candidates) return null;
 
+  // Without a folder to compare, only trust a name that belongs to one game.
+  if (!normalized.includes("/")) {
+    const ids = new Set(candidates.map((entry) => entry.id));
+    if (ids.size > 1 || GENERIC_NAMES.has(name)) return null;
+  }
+
   // Prefer the most specific match (longest path suffix).
   let best: CatalogEntry | null = null;
   for (const entry of candidates) {
     const matches = entry.suffix.includes("/")
-      ? normalized.endsWith(`/${entry.suffix}`)
+      ? !normalized.includes("/") || normalized.endsWith(`/${entry.suffix}`)
       : true;
     if (matches && (!best || entry.suffix.length > best.suffix.length)) {
       best = entry;

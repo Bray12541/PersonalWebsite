@@ -1,49 +1,44 @@
 /* eslint-disable @next/next/no-img-element */
 
-import { Check, Film, Lightbulb, Lock, Play } from "lucide-react";
+import { Check, Film, Lightbulb, Play, Sparkles, Castle, Ghost, Orbit, Laugh, Clapperboard, Tv, LayoutGrid } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { lockSisMoviesAction } from "@/app/movies/actions";
 import { LikeButton } from "@/components/public/LikeButton";
 import { MaintenancePage, maintenanceOn } from "@/components/public/MaintenancePage";
 import { MoviesShell } from "@/components/public/MoviesShell";
 import { SuggestionForm } from "@/components/public/SuggestionForm";
-import { SisUnlockForm } from "@/components/public/SisUnlockForm";
 import { WatchProgressBar } from "@/components/public/VideoPlayer";
 import { WatchingBadge, WatchingSummary } from "@/components/public/WatchingNow";
-import { getMovieSuggestions, getPublicVideos, getSisVideos } from "@/lib/profile";
-import { sisMoviesConfigured, sisUnlocked } from "@/lib/sis-movies";
+import { getMovieSuggestions, getPublicVideos } from "@/lib/profile";
+import { movieCategories, movieCategory, type MovieCategory } from "@/lib/movie-categories";
 import { formatDuration } from "@/lib/videos";
+import { groupEpisodes } from "@/lib/episode-groups";
 import { SoftText, ThemeText } from "@/components/public/ThemeText";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Movies & more" };
 
-type MoviesPageProps = { searchParams: Promise<{ tab?: string | string[] }> };
+type MoviesPageProps = { searchParams: Promise<{ tab?: string | string[]; category?: string | string[] }> };
 
-type TabId = "watch" | "sis" | "suggest";
+type TabId = "watch" | "suggest";
 
 function Tabs({
   active,
   videos,
-  sis,
   suggestions,
 }: {
   active: TabId;
   videos: number;
-  /** null while locked: the count stays hidden too. */
-  sis: number | null;
   suggestions: number;
 }) {
   const tabs = [
     { id: "watch", href: "/movies", label: "watch", bunny: "🎬 Watch", count: String(videos) },
-    { id: "sis", href: "/movies?tab=sis", label: "sis_movies", bunny: "Sis Movies", count: sis === null ? "locked" : String(sis) },
     { id: "suggest", href: "/movies?tab=suggestions", label: "suggestions", bunny: "💡 Suggestions", count: String(suggestions) },
   ] as const;
 
   return (
-    <nav aria-label="Movies & more sections" className="mb-5 flex gap-2">
+    <nav aria-label="Movies & more sections" className="mb-5 flex flex-wrap gap-2">
       {tabs.map((tab) => (
         <Link
           key={tab.id}
@@ -54,13 +49,10 @@ function Tabs({
           <span aria-hidden="true" className="term-accent t-hacker">
             {active === tab.id ? ">" : "$"}
           </span>
-          {tab.id === "sis" && tab.count === "locked" ? (
-            <Lock className="h-3 w-3 text-[color:var(--term-muted)]" aria-hidden="true" />
-          ) : null}
           <ThemeText hacker={tab.label} bunny={tab.bunny} />
           {tab.count ? (
             <span className="text-[color:var(--term-muted)]">
-              <ThemeText hacker={`[${tab.count}]`} bunny={tab.count === "locked" ? "" : tab.count} />
+              <ThemeText hacker={`[${tab.count}]`} bunny={tab.count} />
             </span>
           ) : null}
         </Link>
@@ -175,9 +167,104 @@ async function SuggestionsView() {
 
 type ListedVideo = Awaited<ReturnType<typeof getPublicVideos>>[number];
 
-function VideoGrid({ videos }: { videos: ListedVideo[] }) {
+const categoryIcons = {
+  Barbie: Sparkles,
+  "Disney & Pixar": Castle,
+  "Horror Movies": Ghost,
+  "Sci-Fi & Adventure": Orbit,
+  Comedy: Laugh,
+  Documentaries: Clapperboard,
+  "TV Shows": Tv,
+  "Other Movies": Film,
+} satisfies Record<MovieCategory, typeof Film>;
+
+function CategoryLibrary({ videos, filter }: { videos: ListedVideo[]; filter?: string | string[] }) {
+  const groups = movieCategories.map((name) => ({
+    name,
+    icon: categoryIcons[name],
+    videos: videos.filter((video) => movieCategory(video) === name),
+  })).filter((group) => group.videos.length);
+  const selected = groups.find((group) => group.name === filter);
+  const visible = selected ? [selected] : groups;
   return (
-    <ul className="video-grid grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+    <>
+      <nav aria-label="Movie categories" className="mb-6 flex flex-wrap gap-2">
+        {[{ name: "All", icon: LayoutGrid, videos }, ...groups].map(({ name, icon: Icon, videos: items }) => (
+          <Link
+            key={name}
+            href={name === "All" ? "/movies" : { pathname: "/movies", query: { category: name } }}
+            aria-current={(selected?.name ?? "All") === name ? "page" : undefined}
+            className="movie-filter"
+            prefetch={false}
+          >
+            <Icon size={14} aria-hidden="true" />
+            {name}
+            <span className="font-mono text-[10px] opacity-75">{items.length}</span>
+          </Link>
+        ))}
+      </nav>
+      <div className="grid grid-cols-1 gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+        {visible.map(({ name, icon: Icon, videos: items }) => {
+          const compact = !selected && name !== "TV Shows" && items.length <= 2;
+          return (
+            <section
+              key={name}
+              aria-label={name}
+              className={compact ? (items.length === 1 ? "min-w-0" : "col-span-full min-w-0 lg:col-span-2") : "col-span-full min-w-0"}
+            >
+              <header className="mb-4 flex items-center gap-2.5">
+                <Icon size={18} className="term-accent" aria-hidden="true" />
+                <h2 className="text-lg font-semibold tracking-tight text-[color:var(--term-bright)]">{name}</h2>
+                <span className="h-px flex-1 bg-[var(--term-line-soft)]" />
+                <span className="font-mono text-xs text-[color:var(--term-muted)]">{items.length}</span>
+              </header>
+              <VideoGrid videos={items} compact={compact} />
+            </section>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+function VideoGrid({ videos, compact }: { videos: ListedVideo[]; compact: boolean }) {
+  const { movies, series } = groupEpisodes(videos);
+  if (!series.length) return <VideoCards videos={movies} compact={compact} />;
+  return (
+    <div className="space-y-8">
+      {series.map(({ name, seasons }) => (
+        <section key={name} aria-label={name}>
+          <h3 className="term-heading mb-3">{name}</h3>
+          <div className="space-y-2">
+            {seasons.map(({ season, episodes }, index) => (
+              <details key={season} open={index === 0} className="group/season">
+                <summary className="flex cursor-pointer list-none items-center gap-3 rounded-sm border border-[var(--term-line-soft)] px-4 py-3 text-sm text-[color:var(--term-bright)] hover:border-[var(--accent)]">
+                  <span aria-hidden="true" className="term-accent transition-transform group-open/season:rotate-90">▸</span>
+                  Season {season}
+                  <span className="ml-auto font-mono text-xs text-[color:var(--term-muted)]">
+                    {episodes.length} {episodes.length === 1 ? "episode" : "episodes"}
+                  </span>
+                </summary>
+                <div className="py-4"><VideoCards videos={episodes} /></div>
+              </details>
+            ))}
+          </div>
+        </section>
+      ))}
+      {movies.length > 0 && (
+        <section>
+          <h2 className="term-heading mb-3">Movies</h2>
+          <VideoCards videos={movies} />
+        </section>
+      )}
+    </div>
+  );
+}
+
+function VideoCards({ videos, compact = false }: { videos: ListedVideo[]; compact?: boolean }) {
+  const columns = compact ? (videos.length === 1 ? "grid-cols-1" : "sm:grid-cols-2") : "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
+  return (
+    <ul className={`video-grid grid gap-5 ${columns}`}>
       {videos.map((video) => {
         const duration = formatDuration(video.durationSec);
         return (
@@ -237,76 +324,12 @@ function VideoGrid({ videos }: { videos: ListedVideo[] }) {
   );
 }
 
-async function SisView({ videos }: { videos: ListedVideo[] | null }) {
-  if (videos === null) {
-    const configured = await sisMoviesConfigured();
-    return (
-      <section className="dashboard-card mx-auto max-w-xl p-6 sm:p-8">
-        <div className="flex items-center gap-3">
-          <span className="term-card-icon">
-            <Lock className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
-          </span>
-          <div>
-            <h2 className="term-heading">
-              <span aria-hidden="true" className="term-accent">
-                $
-              </span>
-              <ThemeText hacker="sudo ./sis_movies" bunny="🔒 Sis Movies" />
-            </h2>
-            <p className="term-label mt-1"><ThemeText hacker="// password required" bunny="password required" /></p>
-          </div>
-        </div>
-        {configured ? (
-          <SisUnlockForm />
-        ) : (
-          <p className="mt-5 font-mono text-[11px] text-[color:var(--term-muted)]">
-            locked — not open yet.
-          </p>
-        )}
-      </section>
-    );
-  }
-
-  return (
-    <>
-      <div className="mb-4 flex items-center justify-between gap-3 font-mono text-[10px] text-[color:var(--term-muted)]">
-        <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span>{"// unlocked on this device"}</span>
-          <WatchingSummary tab="sis" />
-        </span>
-        <form action={lockSisMoviesAction}>
-          <button type="submit" className="term-accent underline-offset-4 hover:underline">
-            lock
-          </button>
-        </form>
-      </div>
-      {videos.length > 0 ? (
-        <VideoGrid videos={videos} />
-      ) : (
-        <div className="dashboard-card flex min-h-[200px] items-center justify-center p-8 text-center font-mono text-[11px] text-[color:var(--term-muted)]">
-          <ThemeText hacker="nothing_here_yet" bunny="Nothing here yet 🐰" />
-        </div>
-      )}
-    </>
-  );
-}
-
 export default async function MoviesPage({ searchParams }: MoviesPageProps) {
   if (maintenanceOn()) return <MaintenancePage />;
 
-  const { tab } = await searchParams;
-  const [videos, suggestions, unlocked] = await Promise.all([
-    getPublicVideos(),
-    getMovieSuggestions(),
-    sisUnlocked(),
-  ]);
-  const active: TabId =
-    tab === "suggestions"
-      ? "suggest"
-      : tab === "sis"
-        ? "sis"
-        : "watch";
-  const sisVideos = unlocked ? await getSisVideos() : null;
+  const { tab, category } = await searchParams;
+  const [videos, suggestions] = await Promise.all([getPublicVideos(), getMovieSuggestions()]);
+  const active: TabId = tab === "suggestions" ? "suggest" : "watch";
   const openCount = suggestions.filter((item) => item.status === "open").length;
 
   return (
@@ -314,27 +337,22 @@ export default async function MoviesPage({ searchParams }: MoviesPageProps) {
       prompt={
         active === "suggest"
           ? "personal@localhost:~$ cat ./requests"
-          : active === "sis"
-            ? "personal@localhost:~$ ls ./sis_movies"
-            : "personal@localhost:~$ ls ./movies"
+          : "personal@localhost:~$ ls ./movies"
       }
     >
       <Tabs
         active={active}
         videos={videos.length}
-        sis={sisVideos ? sisVideos.length : null}
         suggestions={openCount}
       />
       {active === "suggest" ? (
         <SuggestionsView />
-      ) : active === "sis" ? (
-        <SisView videos={sisVideos} />
       ) : videos.length > 0 ? (
         <>
           <div className="mb-4 font-mono text-[10px] text-[color:var(--term-muted)]">
-            <WatchingSummary tab="watch" />
+            <WatchingSummary />
           </div>
-          <VideoGrid videos={videos} />
+          <CategoryLibrary videos={videos} filter={category} />
         </>
       ) : (
         <div className="dashboard-card flex min-h-[260px] flex-col items-center justify-center p-8 text-center">

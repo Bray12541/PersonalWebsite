@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Download } from "lucide-react";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 
 import { LikeButton } from "@/components/public/LikeButton";
 import { MaintenancePage, maintenanceOn } from "@/components/public/MaintenancePage";
@@ -8,7 +8,6 @@ import { MoviesShell } from "@/components/public/MoviesShell";
 import { VideoPlayer } from "@/components/public/VideoPlayer";
 import { getPublicVideo } from "@/lib/profile";
 import { mediaRemote, signedMediaUrl } from "@/lib/media";
-import { sisUnlocked } from "@/lib/sis-movies";
 import { formatDuration, recordVideoView } from "@/lib/videos";
 
 export const dynamic = "force-dynamic";
@@ -18,9 +17,7 @@ type Params = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { id } = await params;
   const video = await getPublicVideo(id);
-  // Don't reveal a locked video's title in the tab or link previews.
-  const hidden = video?.sisOnly && !(await sisUnlocked());
-  return { title: video && !hidden ? video.title : "Movies & more" };
+  return { title: video ? video.title : "Movies & more" };
 }
 
 export default async function WatchPage({ params }: Params) {
@@ -29,7 +26,6 @@ export default async function WatchPage({ params }: Params) {
   const { id } = await params;
   const video = await getPublicVideo(id);
   if (!video) notFound();
-  if (video.sisOnly && !(await sisUnlocked())) redirect("/movies?tab=sis");
 
   await recordVideoView(video.id);
   const duration = formatDuration(video.durationSec);
@@ -38,7 +34,7 @@ export default async function WatchPage({ params }: Params) {
   return (
     <MoviesShell
       prompt={`personal@localhost:~$ ./play "${video.title}"`}
-      backHref={video.sisOnly ? "/movies?tab=sis" : "/movies"}
+      backHref="/movies"
       backLabel="cd ./movies"
     >
       <div className="dashboard-card overflow-hidden">

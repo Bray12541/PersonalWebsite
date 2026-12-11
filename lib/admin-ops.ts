@@ -3,12 +3,12 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { hashPassword } from "@/lib/auth/password";
 import { db } from "@/lib/db";
 import { discordConfig } from "@/lib/discord";
 import { resetAppActivityCache } from "@/lib/app-activity";
 import { resetGameActivityCache } from "@/lib/game-activity";
 import { PLATFORMS, defaultLinkLabel } from "@/lib/platforms";
+import { movieCategories, movieCategory } from "@/lib/movie-categories";
 import { resetSpotifyCache, spotifyConfig } from "@/lib/spotify";
 import { BACKGROUNDS } from "@/lib/theme";
 import {
@@ -24,7 +24,6 @@ import {
   linkSchema,
   postSchema,
   profileSchema,
-  sisPasswordSchema,
   videoDetailsSchema,
 } from "@/lib/validation";
 import { deleteVideoFiles, queueVideo } from "@/lib/videos";
@@ -96,7 +95,6 @@ export async function adminSnapshot() {
       backgroundTrackUrl: true,
       backgroundTrackTitle: true,
       spotifyConnectedAt: true,
-      sisPasswordHash: true,
       links: {
         orderBy: [{ position: "asc" }, { createdAt: "asc" }],
         select: { id: true, platform: true, label: true, url: true, visible: true, clicks: true },
@@ -136,7 +134,7 @@ export async function adminSnapshot() {
           error: true,
           durationSec: true,
           visible: true,
-          sisOnly: true,
+          category: true,
           views: true,
           likes: true,
           createdAt: true,
@@ -150,11 +148,11 @@ export async function adminSnapshot() {
   });
   if (!profile) return null;
 
-  const { sisPasswordHash, videos, ...rest } = profile;
+  const { videos, ...rest } = profile;
   return {
     ...rest,
-    sisPasswordSet: Boolean(sisPasswordHash),
-    videos: videos.map((video) => ({ ...video, sizeBytes: video.sizeBytes.toString() })),
+    movieCategories,
+    videos: videos.map((video) => ({ ...video, displayCategory: movieCategory(video), sizeBytes: video.sizeBytes.toString() })),
     spotifyConfigured: spotifyConfig().configured,
     discordConfigured: discordConfig().configured,
     platforms: PLATFORMS.map(({ id, label, placeholder }) => ({ id, label, placeholder })),
@@ -475,7 +473,7 @@ export async function saveVideo(input: { id: string } & Record<string, unknown>)
       title: parsed.data.title,
       description: parsed.data.description.trim() || null,
       visible: parsed.data.visible,
-      sisOnly: parsed.data.sisOnly,
+      category: parsed.data.category,
     },
   });
   if (result.count === 0) return fail("That video could not be found.");
@@ -520,24 +518,6 @@ export async function deleteSuggestion(suggestionId: string): Promise<Result> {
   const result = await db.movieSuggestion.deleteMany({ where: { id: suggestionId } });
   if (result.count > 0) {
     await db.like.deleteMany({ where: { targetType: "suggestion", targetId: suggestionId } });
-  }
-  revalidateMovies();
-  return { ok: true };
-}
-
-/** Set or clear (null) the Sis Movies password. Changing it locks everyone out. */
-export async function setSisPassword(password: string | null): Promise<Result> {
-  const id = await profileId();
-  if (!id) return fail("No profile yet");
-  if (password === null) {
-    await db.profile.update({ where: { id }, data: { sisPasswordHash: null } });
-  } else {
-    const parsed = sisPasswordSchema.safeParse({ password });
-    if (!parsed.success) return fail(firstIssue(parsed.error));
-    await db.profile.update({
-      where: { id },
-      data: { sisPasswordHash: await hashPassword(parsed.data.password) },
-    });
   }
   revalidateMovies();
   return { ok: true };

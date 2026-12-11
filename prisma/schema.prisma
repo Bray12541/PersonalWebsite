@@ -57,8 +57,7 @@ model Profile {
   // label shown on the player. Plays only after a visitor's first interaction.
   backgroundTrackUrl   String?
   backgroundTrackTitle String?
-  // scrypt hash of the Sis Movies password (set in Admin → Movies). Without it
-  // the Sis Movies tab stays locked for everyone.
+  // Legacy field retained for backup compatibility.
   sisPasswordHash      String?
   // Look and layout of the public page (lib/site-design.ts), edited in the
   // Personal Control app's Customize tab.
@@ -190,8 +189,10 @@ model Video {
   posterName   String?
   durationSec  Int?
   visible      Boolean  @default(true)
-  // Only in the password-locked Sis Movies tab, never in the public list.
+  // Legacy flag retained so unmerged private backup rows stay hidden.
   sisOnly      Boolean  @default(false)
+  // Optional category override. Unset videos are categorized by title.
+  category     String?
   views        Int      @default(0)
   likes        Int      @default(0)
   createdAt    DateTime @default(now())

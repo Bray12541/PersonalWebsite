@@ -7,7 +7,6 @@ import { after } from "next/server";
 
 import { consumeRateLimit } from "@/lib/auth/rate-limit";
 import { db } from "@/lib/db";
-import { sisUnlocked } from "@/lib/sis-movies";
 import { aiModerateGuestbook, aiModerationConfigured } from "@/lib/guestbook-ai";
 import { filterGuestbookMessage } from "@/lib/guestbook-filter";
 import {
@@ -170,7 +169,7 @@ export async function likeAction(
             id: targetId,
             visible: true,
             status: "ready",
-            ...((await sisUnlocked()) ? {} : { sisOnly: false }),
+            sisOnly: false,
           },
           select: { likes: true },
         })

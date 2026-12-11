@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { movieCategories } from "@/lib/movie-categories";
 import { parseGameProcesses } from "@/lib/game-processes";
 import { parseTrackedApps } from "@/lib/tracked-apps";
 import { BACKGROUND_IDS } from "@/lib/theme";
@@ -213,6 +214,7 @@ export const videoUploadSchema = z.object({
     .min(1, "Add a title")
     .max(120, "Keep the title under 120 characters"),
   description: optionalText(1000, "Keep the description under 1000 characters"),
+  category: z.enum(movieCategories).nullish(),
   originalName: z.string().trim().min(1).max(255),
   size: z
     .number()
@@ -230,14 +232,7 @@ export const videoDetailsSchema = z.object({
     .max(120, "Keep the title under 120 characters"),
   description: optionalText(1000, "Keep the description under 1000 characters"),
   visible: z.boolean().default(true),
-  sisOnly: z.boolean().default(false),
-});
-
-export const sisPasswordSchema = z.object({
-  password: z
-    .string()
-    .min(6, "Use at least 6 characters")
-    .max(128, "Keep it under 128 characters"),
+  category: z.enum(movieCategories).nullish(),
 });
 
 export const postSchema = z.object({

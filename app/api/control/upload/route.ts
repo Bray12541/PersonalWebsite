@@ -18,6 +18,7 @@ export async function POST(request: Request) {
   }
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  if (body?.sisOnly === true) return Response.json({ ok: false, error: "Update Personal Control before uploading to the shared library." }, { status: 400 });
   const parsed = videoUploadSchema.safeParse(body ?? {});
   if (!parsed.success) {
     const errors = fieldErrors(parsed.error);
@@ -39,7 +40,7 @@ export async function POST(request: Request) {
       sizeBytes: BigInt(parsed.data.size),
       status: "uploading",
       visible: body?.visible === false ? false : true,
-      sisOnly: body?.sisOnly === true,
+      category: parsed.data.category,
     },
     select: { id: true },
   });

@@ -8,7 +8,7 @@ import { SoftText } from "@/components/public/ThemeText";
 // /movies/watching feeds every badge on the page; it only runs while
 // something is mounted and the tab is visible.
 
-type Counts = { counts: Record<string, number>; watch: number; sis: number | null };
+type Counts = { counts: Record<string, number>; watch: number };
 
 const POLL_MS = 15_000;
 
@@ -73,9 +73,8 @@ export function WatchingBadge({ id }: { id: string }) {
 }
 
 /** The tab's total: "// 3 watching now" or "// nobody watching right now". */
-export function WatchingSummary({ tab }: { tab: "watch" | "sis" }) {
-  const data = useCounts();
-  const total = data ? (tab === "sis" ? data.sis : data.watch) : null;
+export function WatchingSummary() {
+  const total = useCounts()?.watch ?? null;
   if (total === null) return <span aria-hidden="true" />;
   return (
     <span aria-live="polite" className="flex items-center gap-1.5">

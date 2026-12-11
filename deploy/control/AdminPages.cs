@@ -12,6 +12,7 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace PersonalControl
@@ -89,7 +90,7 @@ namespace PersonalControl
             {
                 long duration = Json.Num(w, "duration");
                 var row = Row(null,
-                    (Json.Bool(w, "live") ? "▶ " : "") + Json.Str(w, "title") + (Json.Bool(w, "sisOnly") ? " (Sis)" : ""),
+                    (Json.Bool(w, "live") ? "▶ " : "") + Json.Str(w, "title"),
                     CountryName(Json.Str(w, "country")), Json.Str(w, "device"),
                     Clock(Json.Num(w, "position")) + (duration > 0 ? " / " + Clock(duration) : ""),
                     Json.Str(w, "ip"), Json.Bool(w, "live") ? "now" : FromUnixMs(Json.Num(w, "lastSeen")));
@@ -696,41 +697,61 @@ namespace PersonalControl
         // ============================================================= Movies
 
         ListView movieGrid;
-        TextBox movieTitle, movieDescription, sisPassword;
-        CheckBox movieVisible, movieSis, uploadToSis;
-        Label moviesHeader, sisState, uploadState;
-        Button uploadButton;
+        ComboBox movieSeason, movieFilter, movieCategory, uploadCategory;
+        readonly List<ListViewItem> movieRows = new List<ListViewItem>();
+        TextBox movieTitle, movieDescription;
+        CheckBox movieVisible;
+        Label moviesHeader, uploadState;
+        Button uploadButton, uploadFolderButton;
+        bool scanningFolder;
         volatile bool uploading, cancelUpload;
+        static readonly string[] VideoExtensions = { ".mp4", ".mkv", ".mov", ".avi", ".webm", ".m4v", ".wmv" };
 
         void BuildMoviesPage(Panel page)
         {
-            uploadButton = AddButton(page, "Upload videos…", 20, 0, 150, delegate { UploadVideos(); }, true);
-            uploadToSis = AddCheck(page, "Into Sis Movies", 180, 6, delegate { });
-            pauseQueue = AddCheck(page, "Pause converting", 310, 6, delegate
+            uploadButton = AddButton(page, "Upload videos…", 20, 0, 124, delegate { UploadVideos(false); }, true);
+            uploadFolderButton = AddButton(page, "Upload folder…", 152, 0, 124, delegate { UploadVideos(true); }, false);
+            uploadCategory = AddCombo(page, 285, 3, 156, new[] { "Auto category" });
+            uploadCategory.AccessibleName = "Category for new uploads";
+            uploadCategory.SelectedIndex = 0;
+            new ToolTip().SetToolTip(uploadCategory, "Choose a category for new uploads, or categorize each video by title.");
+            pauseQueue = AddCheck(page, "Pause converting", 451, 6, delegate
             {
                 PostSettings(new Dictionary<string, object> { { "videoQueuePaused", pauseQueue.Checked } },
                     pauseQueue.Checked ? "Video queue paused." : "Video queue resumed.");
             });
-            moviesHeader = AddLabel(page, "", 450, 8, Ui.Muted, Ui.Small);
+            moviesHeader = AddLabel(page, "", 587, 8, Ui.Muted, Ui.Small);
             uploadState = AddLabel(page, "", 20, 38, Ui.Text, Ui.Small);
             uploadState.AutoSize = false;
-            uploadState.Size = new Size(ContentWidth, 18);
+            uploadState.Size = new Size(320, 18);
             uploadState.AutoEllipsis = true;
+            movieFilter = AddCombo(page, 349, 34, 161, new[] { "All categories" });
+            movieFilter.AccessibleName = "Filter by category";
+            movieFilter.SelectedIndex = 0;
+            movieFilter.SelectedIndexChanged += delegate { FilterMovies(); };
+            movieSeason = AddCombo(page, 518, 34, 242, new[] { "All seasons" });
+            movieSeason.AccessibleName = "Filter videos by series and season";
+            movieSeason.DropDownWidth = 360;
+            movieSeason.SelectedIndex = 0;
+            movieSeason.SelectedIndexChanged += delegate { FilterMovies(); };
 
-            movieGrid = AddList(page, 20, 60, ContentWidth, 270, "Title:280", "Status:130", "Size:70", "Length:60", "Shown:55", "Sis:40", "Views:50");
+            movieGrid = AddList(page, 20, 64, ContentWidth, 294, "Title:239", "Category:124", "Status:114", "Size:67", "Length:58", "Shown:55", "Views:48");
             movieGrid.SelectedIndexChanged += delegate { EditMovie(SelectedId(movieGrid)); };
 
-            var card = AddCard(page, 20, 338, ContentWidth, 166, "Video");
+            var card = AddCard(page, 20, 366, ContentWidth, 216, "Video");
             AddLabel(card, "Title", 12, 36, Ui.Muted, Ui.Small);
             movieTitle = AddText(card, 100, 32, ContentWidth - 116, null);
             movieTitle.MaxLength = 120;
             AddLabel(card, "Description", 12, 68, Ui.Muted, Ui.Small);
             movieDescription = AddMultiline(card, 100, 64, ContentWidth - 116, 48);
             movieDescription.MaxLength = 1000;
-            movieVisible = AddCheck(card, "Show on Movies && more", 100, 120, delegate { });
-            movieSis = AddCheck(card, "Sis Movies only", 290, 120, delegate { });
-            AddButton(card, "Save", ContentWidth - 112, 118, 100, delegate { SaveMovie(); }, true);
-            int bx = 12, by = 140;
+            AddLabel(card, "Category", 12, 128, Ui.Muted, Ui.Small);
+            movieCategory = AddCombo(card, 100, 124, 195, new[] { "Auto category" });
+            movieCategory.AccessibleName = "Selected video category";
+            movieCategory.SelectedIndex = 0;
+            movieVisible = AddCheck(card, "Show on Movies && more", 316, 126, delegate { });
+            AddButton(card, "Save", ContentWidth - 112, 166, 100, delegate { SaveMovie(); }, true);
+            int bx = 12, by = 169;
             AddSmallButton(card, "Watch", bx, by, 70, delegate { var id = SelectedId(movieGrid); if (id != null) OpenSite("/movies/" + id); }); bx += 76;
             AddSmallButton(card, "Retry", bx, by, 70, delegate
             {
@@ -744,26 +765,16 @@ namespace PersonalControl
                     RunApi("Cancelling", new Dictionary<string, object> { { "action", "videos.cancel" }, { "id", id } }, delegate { Log("Cancelled."); });
             }); bx += 136;
             AddSmallButton(card, "Delete", bx, by, 70, delegate { DeleteItem(movieGrid, "video.delete", "video (and its file)"); });
+        }
 
-            var sis = AddCard(page, 20, 512, ContentWidth, 72, "Sis Movies password");
-            sisState = AddLabel(sis, "…", 12, 32, Ui.Text, Ui.Small);
-            sisPassword = AddText(sis, 250, 30, 200, "At least 6 characters");
-            sisPassword.UseSystemPasswordChar = true;
-            AddSmallButton(sis, "Set password", 460, 30, 110, delegate
-            {
-                if (sisPassword.TextLength < 6) { MessageBox.Show(this, "Use at least 6 characters.", "Sis Movies"); return; }
-                var password = sisPassword.Text;
-                AdminRun("Setting the Sis Movies password", new Dictionary<string, object> { { "action", "sis.password" }, { "password", password } }, delegate
-                {
-                    sisPassword.Text = "";
-                    Log("Sis Movies password set. Anyone unlocked before has to enter the new one.");
-                });
-            });
-            AddSmallButton(sis, "Remove", 578, 30, 80, delegate
-            {
-                if (Confirm("Remove the Sis Movies password? Nobody can unlock Sis Movies until you set one again.", "Sis Movies"))
-                    AdminRun(null, new Dictionary<string, object> { { "action", "sis.password" }, { "password", null } }, delegate { Log("Sis Movies password removed."); });
-            });
+        static void UpdateMovieChoices(ComboBox combo, string first, string[] options)
+        {
+            var choices = new[] { first }.Concat(options).ToArray();
+            if (combo.Items.Cast<string>().SequenceEqual(choices)) return;
+            int selected = Math.Max(0, Array.IndexOf(choices, combo.Text));
+            combo.Items.Clear();
+            combo.Items.AddRange(choices);
+            combo.SelectedIndex = selected;
         }
 
         static string SizeText(string bytes)
@@ -791,17 +802,76 @@ namespace PersonalControl
             }
         }
 
+        class EpisodeInfo
+        {
+            public string Series, Name;
+            public int Season, Number;
+            public string Group { get { return Series + " · Season " + Season; } }
+            public string Title
+            {
+                get
+                {
+                    string code = string.Format(CultureInfo.InvariantCulture, "S{0:00}E{1:00}", Season, Number);
+                    string title = OneLine(Series, 90) + " · " + code + (Name.Length == 0 ? "" : " · " + Name);
+                    return title.Length > 120 ? title.Substring(0, 119) + "…" : title;
+                }
+            }
+        }
+
+        static EpisodeInfo ParseEpisode(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return null;
+            string stem = Path.GetFileNameWithoutExtension(path);
+            var match = Regex.Match(stem, @"^(.+?)[ ._\-]+S([0-9]{1,2})E([0-9]{1,3})(?:[ ._\-]+(.*))?$", RegexOptions.IgnoreCase);
+            if (!match.Success) return null;
+            string series = Regex.Replace(match.Groups[1].Value, @"[._\s]+", " ").Trim();
+            // Some seasons omit the series premiere year.
+            series = Regex.Replace(series, @"\s+\((?:19|20)\d{2}\)$", "").Trim();
+            if (series.Length == 0) return null;
+            string name = Regex.Replace(match.Groups[4].Value.Replace("...", "…"), @"(?:^|[ ._\-]+)[(\[]?(?:\d{3,4}[pi]|4K|WEB[- .]?DL|BluRay|HDTV|x26[45])\b.*$", "", RegexOptions.IgnoreCase);
+            name = Regex.Replace(name, @"[._\s]+", " ").Trim();
+            return new EpisodeInfo {
+                Series = series, Season = int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture),
+                Number = int.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture), Name = name
+            };
+        }
+
+        void FilterMovies()
+        {
+            if (movieFilter.SelectedIndex < 0 || movieSeason.SelectedIndex < 0) return;
+            FillList(movieGrid, movieRows.Where(row =>
+                (movieFilter.SelectedIndex == 0 || row.SubItems[1].Text == movieFilter.Text) &&
+                (movieSeason.SelectedIndex == 0 || string.Equals(row.Name, movieSeason.Text, StringComparison.OrdinalIgnoreCase))));
+            if (movieGrid.SelectedItems.Count == 0) EditMovie(null);
+        }
+
         void RenderMovieList()
         {
-            FillList(movieGrid, Items(admin, "videos").Select(v =>
+            var categories = Json.Arr(admin, "movieCategories").OfType<string>().ToArray();
+            UpdateMovieChoices(uploadCategory, "Auto category", categories);
+            UpdateMovieChoices(movieCategory, "Auto category", categories);
+            UpdateMovieChoices(movieFilter, "All categories", categories);
+            // Keep standalone films newest first and sort episodes numerically.
+            var sorted = Items(admin, "videos").Select(v => new { Video = v, Episode = ParseEpisode(Json.Str(v, "originalName")) })
+                .OrderBy(r => r.Episode == null ? 1 : 0)
+                .ThenBy(r => r.Episode == null ? "" : r.Episode.Series, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(r => r.Episode == null ? 0 : r.Episode.Season)
+                .ThenBy(r => r.Episode == null ? 0 : r.Episode.Number);
+            movieRows.Clear();
+            foreach (var item in sorted)
             {
-                var row = Row(Json.Str(v, "id"), Json.Str(v, "title"), MovieStatus(v), SizeText(Json.Str(v, "sizeBytes")),
-                    LengthText(Json.Num(v, "durationSec")), Json.Bool(v, "visible") ? "yes" : "hidden", Json.Bool(v, "sisOnly") ? "yes" : "", Json.Num(v, "views").ToString());
+                var v = item.Video;
+                var row = Row(Json.Str(v, "id"), Json.Str(v, "title"), Json.Str(v, "displayCategory"), MovieStatus(v), SizeText(Json.Str(v, "sizeBytes")),
+                    LengthText(Json.Num(v, "durationSec")), Json.Bool(v, "visible") ? "yes" : "hidden", Json.Num(v, "views").ToString());
+                if (item.Episode != null) row.Name = item.Episode.Group;
                 if (Json.Str(v, "status") == "failed") row.ForeColor = Ui.Red;
                 else if (Json.Str(v, "status") != "ready") row.ForeColor = Ui.Amber;
-                return row;
-            }));
-            sisState.Text = Json.Bool(admin, "sisPasswordSet") ? "A password is set." : "No password: Sis Movies is locked.";
+                movieRows.Add(row);
+            }
+            var seasons = movieRows.Select(r => r.Name).Where(s => s.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            UpdateMovieChoices(movieSeason, "All seasons", seasons);
+            FilterMovies();
         }
 
         void EditMovie(string id)
@@ -810,8 +880,8 @@ namespace PersonalControl
             movieTitle.Text = video == null ? "" : Json.Str(video, "title") ?? "";
             movieDescription.Text = video == null ? "" : ToBox(Json.Str(video, "description"));
             movieVisible.Checked = video == null || Json.Bool(video, "visible");
-            movieSis.Checked = video != null && Json.Bool(video, "sisOnly");
-            if (video != null && Json.Str(video, "status") == "failed") uploadState.Text = "Failed: " + (Json.Str(video, "error") ?? "unknown error");
+            movieCategory.SelectedIndex = video == null ? 0 : Math.Max(0, movieCategory.Items.IndexOf(Json.Str(video, "category") ?? ""));
+            if (!uploading && video != null && Json.Str(video, "status") == "failed") uploadState.Text = "Failed: " + (Json.Str(video, "error") ?? "unknown error");
         }
 
         void SaveMovie()
@@ -821,7 +891,7 @@ namespace PersonalControl
             var video = new Dictionary<string, object>
             {
                 { "id", id }, { "title", movieTitle.Text.Trim() }, { "description", Multi(movieDescription).Trim() },
-                { "visible", movieVisible.Checked }, { "sisOnly", movieSis.Checked },
+                { "visible", movieVisible.Checked }, { "category", movieCategory.SelectedIndex > 0 ? movieCategory.Text : null },
             };
             AdminRun("Saving the video", new Dictionary<string, object> { { "action", "video.save" }, { "video", video } }, delegate { Log("Video saved."); });
         }
@@ -843,6 +913,8 @@ namespace PersonalControl
         /// "Barbie.In.A.Mermaid.Tale.2010.1080p.WEBRip" → "Barbie In A Mermaid Tale (2010)".
         static string TitleFromFile(string path)
         {
+            var episode = ParseEpisode(path);
+            if (episode != null) return episode.Title;
             var name = Regex.Replace(Path.GetFileNameWithoutExtension(path), @"[._]+", " ").Trim();
             var year = Regex.Match(name, @"^(.+?)\s*[\(\[]?\b((19|20)\d{2})\b[\)\]]?");
             if (year.Success && year.Groups[1].Value.Trim().Length > 0) name = year.Groups[1].Value.Trim() + " (" + year.Groups[2].Value + ")";
@@ -850,45 +922,140 @@ namespace PersonalControl
             return name.Length > 120 ? name.Substring(0, 120) : name;
         }
 
-        void UploadVideos()
+        // Walk one directory at a time so a locked subfolder doesn't spoil the batch.
+        // Don't follow junctions or links out of the selected tree.
+        static string[] FindFolderVideos(string root, Func<bool> cancelled, out int skipped)
+        {
+            skipped = 0;
+            var videos = new List<string>();
+            var folders = new Stack<DirectoryInfo>();
+            folders.Push(new DirectoryInfo(root));
+            while (folders.Count > 0 && !cancelled())
+            {
+                var folder = folders.Pop();
+                try
+                {
+                    foreach (var entry in folder.EnumerateFileSystemInfos())
+                    {
+                        if (cancelled()) break;
+                        if ((entry.Attributes & (FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint)) != 0) continue;
+                        var subfolder = entry as DirectoryInfo;
+                        if (subfolder != null) folders.Push(subfolder);
+                        else if (VideoExtensions.Contains(entry.Extension, StringComparer.OrdinalIgnoreCase))
+                        {
+                            var size = ((FileInfo)entry).Length;
+                            // Match the site's videoUploadSchema.
+                            if (size > 0 && size <= 60L * 1024 * 1024 * 1024) videos.Add(entry.FullName);
+                            else skipped++;
+                        }
+                    }
+                }
+                catch (UnauthorizedAccessException) { skipped++; }
+                catch (IOException) { skipped++; }
+            }
+            if (cancelled()) return new string[0];
+            videos.Sort(StringComparer.OrdinalIgnoreCase);
+            return videos.ToArray();
+        }
+
+        async void UploadVideos(bool fromFolder)
         {
             if (uploading)
             {
-                if (Confirm("Stop uploading? The video being sent is removed; finished ones stay.", "Upload")) cancelUpload = true;
+                if (scanningFolder || Confirm("Stop uploading? Finished videos will stay.", "Upload")) cancelUpload = true;
                 return;
             }
-            string[] files;
-            using (var dialog = new OpenFileDialog
+
+            string folder = null;
+            string[] files = null;
+            if (fromFolder)
             {
-                Multiselect = true, Title = "Choose videos for Movies & more",
-                Filter = "Videos (*.mp4;*.mkv;*.mov;*.avi;*.webm;*.m4v;*.wmv)|*.mp4;*.mkv;*.mov;*.avi;*.webm;*.m4v;*.wmv|All files (*.*)|*.*",
-            })
-            {
-                if (dialog.ShowDialog(this) != DialogResult.OK) return;
-                files = dialog.FileNames;
+                using (var dialog = new FolderBrowserDialog
+                {
+                    Description = "Choose a folder of videos. Subfolders are included. You can confirm the count before uploading.",
+                    ShowNewFolderButton = false,
+                })
+                {
+                    if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                    folder = dialog.SelectedPath;
+                }
             }
-            bool sis = uploadToSis.Checked;
+            else
+            {
+                var patterns = string.Join(";", VideoExtensions.Select(ext => "*" + ext));
+                using (var dialog = new OpenFileDialog
+                {
+                    Multiselect = true, Title = "Choose videos for Movies & more",
+                    Filter = "Videos (" + patterns + ")|" + patterns + "|All files (*.*)|*.*",
+                })
+                {
+                    if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                    files = dialog.FileNames;
+                }
+            }
+
+            string category = uploadCategory.SelectedIndex > 0 ? uploadCategory.Text : null;
             uploading = true;
             cancelUpload = false;
-            uploadButton.Text = "Stop upload";
-            ThreadPool.QueueUserWorkItem(delegate
+            uploadFolderButton.Enabled = uploadCategory.Enabled = false;
+            try
             {
-                int done = 0;
-                for (int i = 0; i < files.Length && !cancelUpload; i++)
+                if (fromFolder)
                 {
-                    var prefix = files.Length > 1 ? "(" + (i + 1) + "/" + files.Length + ") " : "";
-                    try { if (UploadVideo(files[i], sis, prefix)) done++; }
-                    catch (Exception error) { Log(Path.GetFileName(files[i]) + ": " + error.Message); }
+                    scanningFolder = true;
+                    uploadButton.Text = "Stop scan";
+                    uploadState.Text = "Looking for videos in this folder and its subfolders…";
+                    int skipped = 0;
+                    files = await Task.Run(() => FindFolderVideos(folder, () => cancelUpload, out skipped));
+                    scanningFolder = false;
+                    if (cancelUpload) { uploadState.Text = "Scan stopped. Nothing uploaded."; return; }
+                    string note = skipped == 0 ? "" : "\n\nSkipped " + skipped + " items (inaccessible, empty or over 60 GB).";
+                    if (files.Length == 0)
+                    {
+                        uploadState.Text = "No supported videos found.";
+                        MessageBox.Show(this, uploadState.Text + "\nSupported formats: " + string.Join(", ", VideoExtensions) + note, "Upload folder");
+                        return;
+                    }
+                    string count = files.Length + (files.Length == 1 ? " video" : " videos");
+                    string destination = "Movies & more" + (category == null ? " (auto category)" : " (" + category + ")");
+                    uploadState.Text = "Found " + count + ".";
+                    if (MessageBox.Show(this, "Upload " + count + " to " + destination + "?\n\n" + folder +
+                        "\nIncludes subfolders. Each video will be listed separately." + note, "Upload folder",
+                        MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
+                    {
+                        uploadState.Text = "Folder upload canceled. Nothing uploaded.";
+                        return;
+                    }
                 }
-                BeginInvoke(new Action(delegate
+
+                uploadButton.Text = "Stop upload";
+                int done = 0;
+                await Task.Run(delegate
                 {
-                    uploading = false;
-                    uploadButton.Text = "Upload videos…";
-                    uploadState.Text = cancelUpload ? "Upload stopped. " + done + " sent." : done + " of " + files.Length + " sent. They convert in the background; rename them below.";
-                    Log(uploadState.Text);
-                    LoadAdmin();
-                }));
-            });
+                    for (int i = 0; i < files.Length && !cancelUpload; i++)
+                    {
+                        var prefix = files.Length > 1 ? "(" + (i + 1) + "/" + files.Length + ") " : "";
+                        SetUploadState(prefix + "Sending " + Path.GetFileName(files[i]) + "…");
+                        try { if (UploadVideo(files[i], category, prefix)) done++; }
+                        catch (Exception error) { Log(Path.GetFileName(files[i]) + ": " + error.Message); }
+                    }
+                });
+                uploadState.Text = cancelUpload ? "Upload stopped. " + done + " sent." :
+                    done + " of " + files.Length + " sent. " + (done == files.Length ? "Videos convert in the background." : "See Logs for details.");
+                Log(uploadState.Text);
+                LoadAdmin();
+            }
+            catch (Exception error)
+            {
+                uploadState.Text = "Upload error: " + error.Message;
+                Log(uploadState.Text);
+            }
+            finally
+            {
+                uploading = scanningFolder = false;
+                uploadButton.Text = "Upload videos…";
+                uploadFolderButton.Enabled = uploadCategory.Enabled = true;
+            }
         }
 
         void SetUploadState(string text)
@@ -898,13 +1065,13 @@ namespace PersonalControl
         }
 
         /// Sends one file in chunks; resumes after a dropped connection.
-        bool UploadVideo(string path, bool sis, string prefix)
+        bool UploadVideo(string path, string category, string prefix)
         {
             var info = new FileInfo(path);
             var start = Json.Parse(api.Call("POST", "/api/control/upload", Encoding.UTF8.GetBytes(Json.Write(new Dictionary<string, object>
             {
                 { "title", TitleFromFile(path) }, { "description", "" }, { "originalName", info.Name },
-                { "size", info.Length }, { "visible", true }, { "sisOnly", sis },
+                { "size", info.Length }, { "visible", true }, { "category", category },
             })), "application/json", 30000) ?? "");
             if (start == null || !Json.Bool(start, "ok")) { Log(info.Name + ": " + (start != null ? Json.Str(start, "error") : api.LastError)); return false; }
             var id = Json.Str(start, "id");

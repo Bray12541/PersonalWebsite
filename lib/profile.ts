@@ -184,35 +184,6 @@ export async function getOwnerVideos(ownerId: string) {
   });
 }
 
-const listedVideoSelect = {
-  id: true,
-  title: true,
-  description: true,
-  durationSec: true,
-  posterName: true,
-  views: true,
-  likes: true,
-  createdAt: true,
-} as const;
-
-/** Videos in the password-locked Sis Movies tab. Check sisUnlocked() first. */
-export const getSisVideos = cache(async () => {
-  return db.video.findMany({
-    where: { visible: true, status: "ready", sisOnly: true },
-    orderBy: { createdAt: "desc" },
-    select: listedVideoSelect,
-  });
-});
-
-/** The Sis Movies password hash, for lib/sis-movies.ts only. */
-export const getSisPasswordHash = cache(async () => {
-  const profile = await db.profile.findFirst({
-    orderBy: { createdAt: "asc" },
-    select: { sisPasswordHash: true },
-  });
-  return profile?.sisPasswordHash ?? null;
-});
-
 /** Videos on the public Movies & more tab, newest first. */
 export const getPublicVideos = cache(async () => {
   return db.video.findMany({
@@ -221,6 +192,7 @@ export const getPublicVideos = cache(async () => {
     select: {
       id: true,
       title: true,
+      category: true,
       description: true,
       durationSec: true,
       posterName: true,
@@ -233,7 +205,7 @@ export const getPublicVideos = cache(async () => {
 
 export const getPublicVideo = cache(async (id: string) => {
   return db.video.findFirst({
-    where: { id, visible: true, status: "ready" },
+    where: { id, visible: true, status: "ready", sisOnly: false },
     select: {
       id: true,
       title: true,
@@ -241,7 +213,6 @@ export const getPublicVideo = cache(async (id: string) => {
       durationSec: true,
       posterName: true,
       fileName: true,
-      sisOnly: true,
       views: true,
       likes: true,
       createdAt: true,

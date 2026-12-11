@@ -106,9 +106,25 @@ type Probe = {
   }[];
 };
 
-/** ffmpeg conversions in progress, by video id, so one can be cancelled. */
-const converting = new Map<string, ChildProcess>();
-const cancelled = new Set<string>();
+type Job = { id: string; info: Probe; strategy: Strategy };
+
+// Startup recovery and API requests can load separate bundles in the same
+// Next.js process. Keep both on one queue so they share limits and controls.
+function createVideoQueue() {
+  return {
+    converting: new Map<string, ChildProcess>(),
+    cancelled: new Set<string>(),
+    queued: new Set<string>(),
+    lightLane: [] as Job[],
+    heavyLane: [] as Job[],
+    lightRunning: 0,
+    heavyRunning: 0,
+  };
+}
+
+const host = globalThis as typeof globalThis & { personalVideoQueue?: ReturnType<typeof createVideoQueue> };
+const queue = (host.personalVideoQueue ??= createVideoQueue());
+const { converting, cancelled, queued, lightLane, heavyLane } = queue;
 
 function run(
   command: string,
@@ -297,39 +313,31 @@ async function processVideo({ id, info, strategy }: Job) {
  * Two lanes, so quick jobs never wait behind a slow one:
  * - light: copy the picture (remux or audio-only fix); I/O bound,
  *   two at a time.
- * - heavy: full re-encode on the GPU (or CPU), one at a time so the PC stays
- *   usable.
+ * - heavy: two full video encodes can run together, including after restart.
  * Each file is probed as soon as it is queued to decide its lane.
  */
-type Job = { id: string; info: Probe; strategy: Strategy };
-
 const LIGHT_PARALLEL = 2;
-const HEAVY_PARALLEL = 1;
-const lightLane: Job[] = [];
-const heavyLane: Job[] = [];
-const queued = new Set<string>();
-let lightRunning = 0;
-let heavyRunning = 0;
+const HEAVY_PARALLEL = 2;
 
 const CANCELLED_MESSAGE = "Cancelled from Personal Control.";
 
 function pump() {
   // Paused from Personal Control: running jobs finish, nothing new starts.
   if (readControlSettings().videoQueuePaused) return;
-  while (lightRunning < LIGHT_PARALLEL && lightLane.length > 0) {
+  while (queue.lightRunning < LIGHT_PARALLEL && lightLane.length > 0) {
     const job = lightLane.shift()!;
-    lightRunning += 1;
+    queue.lightRunning += 1;
     void processVideo(job).finally(() => {
-      lightRunning -= 1;
+      queue.lightRunning -= 1;
       queued.delete(job.id);
       pump();
     });
   }
-  while (heavyRunning < HEAVY_PARALLEL && heavyLane.length > 0) {
+  while (queue.heavyRunning < HEAVY_PARALLEL && heavyLane.length > 0) {
     const job = heavyLane.shift()!;
-    heavyRunning += 1;
+    queue.heavyRunning += 1;
     void processVideo(job).finally(() => {
-      heavyRunning -= 1;
+      queue.heavyRunning -= 1;
       queued.delete(job.id);
       pump();
     });

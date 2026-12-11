@@ -409,19 +409,18 @@ App history and settings are in `%LOCALAPPDATA%\Personal` (`control.ini`,
 100 MB request limit and can retry a failed piece; keep the page open until the
 upload finishes. The server then uses ffmpeg (must be on `PATH`) to make it playable in
 any browser: compatible files are kept or remuxed, everything else is transcoded to
-H.264/AAC MP4 (NVENC when an NVIDIA GPU is present). Conversion runs one video at a
-time in the background and shows its progress in the admin. Ready, visible videos
+H.264/AAC MP4 (NVENC when an NVIDIA GPU is present). Up to two full conversions and two lighter jobs run
+in the background. Personal Control shows progress for each video. Ready, visible videos
 appear at `/movies` with a poster frame and stream with seeking. Files live in
 `VIDEO_DIR` (default `./uploads/videos`); back it up with the database. Only upload
 videos you have the right to share publicly.
 
-### Sis Movies
+### Movie categories
 
-A password-locked tab between **watch** and **suggestions**. Set the password in
-**Admin → Movies** (stored as an scrypt hash; changing it locks everyone out
-again) and switch on **Sis Movies only** on a video to move it there. Visitors
-who enter the password stay unlocked on that device for 30 days; locked videos
-can't be listed, opened, streamed or liked without it.
+The Watch tab groups movies by category and TV episodes by series and season.
+In Personal Control, choose a category before uploading a file or folder.
+Automatic uses the title and falls back to Other Movies for unknown titles.
+Select a video, change Category, and click Save to move it without uploading again.
 
 ## Log (status posts)
 

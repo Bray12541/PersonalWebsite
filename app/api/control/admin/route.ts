@@ -46,7 +46,6 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("video.retry"), id }),
   z.object({ action: z.literal("suggestion.status"), id, status: z.enum(["open", "added", "declined"]) }),
   z.object({ action: z.literal("suggestion.delete"), id }),
-  z.object({ action: z.literal("sis.password"), password: z.string().max(200).nullable() }),
 ]);
 
 function connectUrl(service: "spotify" | "discord") {
@@ -121,8 +120,6 @@ export async function POST(request: Request) {
         return ops.setSuggestionStatus(input.id, input.status);
       case "suggestion.delete":
         return ops.deleteSuggestion(input.id);
-      case "sis.password":
-        return ops.setSisPassword(input.password);
     }
   })();
 

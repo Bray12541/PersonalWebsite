@@ -3,13 +3,10 @@ import { headers } from "next/headers";
 import { consumeRateLimit } from "@/lib/auth/rate-limit";
 import { db } from "@/lib/db";
 import { describeUserAgent } from "@/lib/format";
-import { sisUnlocked } from "@/lib/sis-movies";
 import { clientIp, visitorId } from "@/lib/visitor";
 import { recordWatching, stopWatching, watchingCounts } from "@/lib/watching";
 
-// Live "watching now" counts for Movies & more. GET returns counts (Sis Movies
-// only for visitors who unlocked it); POST is the player's heartbeat, which
-// also feeds the owner's viewer log in Admin → Movies (lib/watching.ts).
+// GET returns library totals. POST records the player heartbeat.
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -17,7 +14,7 @@ export const runtime = "nodejs";
 const NO_STORE = { "Cache-Control": "no-store" };
 
 export async function GET() {
-  return Response.json(watchingCounts(await sisUnlocked()), { headers: NO_STORE });
+  return Response.json(watchingCounts(), { headers: NO_STORE });
 }
 
 export async function POST(request: Request) {
@@ -44,10 +41,10 @@ export async function POST(request: Request) {
   }
 
   const video = await db.video.findFirst({
-    where: { id, visible: true, status: "ready" },
-    select: { id: true, title: true, sisOnly: true },
+    where: { id, visible: true, status: "ready", sisOnly: false },
+    select: { id: true, title: true },
   });
-  if (!video || (video.sisOnly && !(await sisUnlocked()))) {
+  if (!video) {
     return Response.json({ ok: false }, { status: 404, headers: NO_STORE });
   }
 

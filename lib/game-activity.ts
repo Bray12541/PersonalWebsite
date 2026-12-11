@@ -132,9 +132,7 @@ function findGame(
     const own = listed.find((entry) => entry.process === proc.name);
     const game: DetectedGame | null = own
       ? { key: `list:${own.process}`, title: own.title, coverUrl: own.coverUrl }
-      : proc.path
-        ? matchCatalogGame(proc.path)
-        : null;
+      : matchCatalogGame(proc.path ?? proc.name);
     if (!game) continue;
 
     const candidate = { game, startedAt: proc.startedAt, fromList: Boolean(own) };
@@ -183,9 +181,7 @@ export async function runningGames(running: RunningProcess[]): Promise<RunningGa
     const own = games.find((entry) => entry.process === proc.name);
     const game = own
       ? { key: `list:${own.process}`, title: own.title }
-      : proc.path
-        ? matchCatalogGame(proc.path)
-        : null;
+      : matchCatalogGame(proc.path ?? proc.name);
     if (!game) continue;
 
     const seen = found.get(game.key);

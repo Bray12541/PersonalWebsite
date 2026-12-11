@@ -80,7 +80,7 @@ your photos and music.
 ## Day to day
 
 - **Edit content**: `https://braybray.xyz/admin`, from any PC.
-- **Add a movie**: drop it into `D:\PersonalVideos\inbox` (or `inbox\sis` for Sis Movies).
+- **Add a movie**: drop it into `D:\PersonalVideos\inbox`.
   It's converted and shows up by itself; rename it in the admin.
 - **Update the site's code**: push to `main` on GitHub. The host PC pulls, rebuilds and
   restarts within ~5 minutes. If a build fails it stays on the last working version.

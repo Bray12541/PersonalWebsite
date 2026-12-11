@@ -9,8 +9,8 @@
 //
 // What it does:
 // - Streams files to visitors, but only with a signed link from the site
-//   (the site checks visible / ready / Sis Movies first). Links expire.
-// - Watches VIDEO_DIR\inbox (and inbox\sis for Sis Movies): drop a video in,
+//   (the site checks visible / ready first). Links expire.
+// - Watches VIDEO_DIR\inbox: drop a video in,
 //   it is registered on the site, converted with ffmpeg to a browser-playable
 //   MP4 and reported ready. Failed files stay in VIDEO_DIR\incoming for Retry.
 // - Takes signed commands from the site: delete a video's files, cancel or
@@ -23,7 +23,7 @@
 import { spawn } from "node:child_process";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { createReadStream, readFileSync } from "node:fs";
-import { appendFile, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readdir, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -53,7 +53,6 @@ const SECRET = (env.MEDIA_SECRET ?? "").trim();
 const VIDEO_DIR = path.resolve(env.VIDEO_DIR || "D:/PersonalVideos");
 const PORT = Number(env.PORT || 3200);
 const INBOX = path.join(VIDEO_DIR, "inbox");
-const SIS_INBOX = path.join(INBOX, "sis");
 const INCOMING = path.join(VIDEO_DIR, "incoming");
 const LOG_FILE = path.join(process.env.LOCALAPPDATA ?? VIDEO_DIR, "Personal", "media-server.log");
 
@@ -253,7 +252,7 @@ function pump() {
     lightRunning += 1;
     void processJob(job).finally(() => { lightRunning -= 1; queued.delete(job.id); pump(); });
   }
-  while (heavyRunning < 1 && heavyLane.length > 0) {
+  while (heavyRunning < 2 && heavyLane.length > 0) {
     const job = heavyLane.shift();
     heavyRunning += 1;
     void processJob(job).finally(() => { heavyRunning -= 1; queued.delete(job.id); pump(); });
@@ -282,7 +281,7 @@ function titleFrom(file) {
   return path.basename(file, path.extname(file)).replace(/[._]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120) || "Untitled";
 }
 
-async function scanFolder(folder, sisOnly) {
+async function scanFolder(folder) {
   let entries = [];
   try {
     entries = await readdir(folder, { withFileTypes: true });
@@ -305,11 +304,11 @@ async function scanFolder(folder, sisOnly) {
     }
     seen.delete(file);
     try {
-      const { id } = await site("register", { title: titleFrom(entry.name), originalName: entry.name, size: info.size, sisOnly });
+      const { id } = await site("register", { title: titleFrom(entry.name), originalName: entry.name, size: info.size });
       await mkdir(INCOMING, { recursive: true });
       await rename(file, partPath(id)); // same drive: instant
-      await writeFile(path.join(INCOMING, `${id}.json`), JSON.stringify({ originalName: entry.name, sisOnly }));
-      await log(`added ${entry.name} as ${id}${sisOnly ? " (Sis Movies)" : ""}`);
+      await writeFile(path.join(INCOMING, `${id}.json`), JSON.stringify({ originalName: entry.name }));
+      await log(`added ${entry.name} as ${id}`);
       void queue(id);
     } catch (error) {
       await log(`couldn't add ${entry.name}: ${error.message} (trying again shortly)`);
@@ -322,8 +321,7 @@ async function scanInbox() {
   if (scanning) return;
   scanning = true;
   try {
-    await scanFolder(INBOX, false);
-    await scanFolder(SIS_INBOX, true);
+    await scanFolder(INBOX);
   } finally {
     scanning = false;
   }
@@ -520,7 +518,7 @@ const PC_SCRIPT = [
   "'IDLE|' + [PersonalIdle]::Ms()",
   "$s = Get-Process Spotify -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle } | Select-Object -First 1 -ExpandProperty MainWindowTitle",
   "'TITLE|' + $s",
-  "Get-Process | Where-Object { $_.Path } | ForEach-Object { $t = try { $_.StartTime.ToUniversalTime().ToString('o') } catch { '' }; $w = if ($_.MainWindowHandle -ne 0) { '1' } else { '0' }; \"P|$($_.Path)|$t|$w\" }",
+  "Get-Process | Where-Object { $_.Path -or $_.MainWindowHandle -ne 0 } | ForEach-Object { $t = try { $_.StartTime.ToUniversalTime().ToString('o') } catch { '' }; $w = if ($_.MainWindowHandle -ne 0) { '1' } else { '0' }; $p = if ($_.Path) { $_.Path } else { $_.ProcessName + '.exe' }; \"P|$p|$t|$w\" }",
 ].join("\n");
 
 const MEDIA_SESSION_SCRIPT = [
@@ -572,7 +570,7 @@ async function readPrograms() {
         const filePath = parts.join("|").trim();
         const name = filePath.split(/[\\/]/).pop()?.toLowerCase();
         if (!name) continue;
-        processes.push({ name: name.slice(0, 260), path: filePath.slice(0, 1024), startedAt: Number.isFinite(time) ? time : null, hasWindow });
+        processes.push({ name: name.slice(0, 260), path: /[\\/]/.test(filePath) ? filePath.slice(0, 1024) : null, startedAt: Number.isFinite(time) ? time : null, hasWindow });
       }
     }
     pc.processes = processes.slice(0, 3000);
@@ -728,7 +726,7 @@ const server = createServer(async (request, response) => {
   }
 });
 
-await mkdir(SIS_INBOX, { recursive: true });
+await mkdir(INBOX, { recursive: true });
 await mkdir(INCOMING, { recursive: true });
 server.listen(PORT, "127.0.0.1", () => {
   void log(`movie server on 127.0.0.1:${PORT}, files in ${VIDEO_DIR}, site ${SITE_URL}`);

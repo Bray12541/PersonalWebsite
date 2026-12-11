@@ -22,7 +22,7 @@ const schema = z.discriminatedUnion("action", [
     title: z.string().trim().min(1).max(120),
     originalName: z.string().trim().min(1).max(255),
     size: z.number().int().positive(),
-    sisOnly: z.boolean().default(false),
+    sisOnly: z.literal(false).optional(),
   }),
   z.object({
     action: z.literal("status"),
@@ -77,7 +77,6 @@ export async function POST(request: Request) {
         originalName: input.originalName,
         sizeBytes: BigInt(input.size),
         status: "queued",
-        sisOnly: input.sisOnly,
       },
       select: { id: true },
     });

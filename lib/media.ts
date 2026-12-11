@@ -8,7 +8,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 // MEDIA_SECRET set, this site:
 // - never stores, converts or streams video files itself,
 // - sends players to short-lived signed links on the movie server, after the
-//   usual checks (visible, ready, Sis Movies cookie),
+//   usual checks (visible, ready),
 // - accepts reports from the movie server at /api/media, signed with the
 //   same secret.
 
@@ -85,4 +85,4 @@ export async function mediaCommand(action: string, data: Record<string, unknown>
 }
 
 export const MEDIA_UPLOAD_MESSAGE =
-  "Movies are stored on the movie PC: drop the file into its inbox folder (inbox\\sis for Sis Movies) and it shows up here once converted.";
+  "Movies are stored on the movie PC: drop the file into its inbox folder and it shows up here once converted.";

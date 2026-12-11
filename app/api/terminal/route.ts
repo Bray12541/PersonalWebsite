@@ -14,7 +14,7 @@ import { getNowPlaying } from "@/lib/spotify";
 import { DISCORD_HANDLE } from "@/lib/validation";
 
 // Data for the hidden terminal's commands (ls, cat, np, games, log…). Only
-// what the public page already shows: no Sis Movies, nothing held or hidden.
+// what the public page already shows: nothing held or hidden.
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

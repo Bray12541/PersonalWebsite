@@ -18,7 +18,6 @@ const LOG_FILE = path.join(process.cwd(), ".data", "watch-log.json");
 export type WatchRecord = {
   videoId: string;
   title: string;
-  sisOnly: boolean;
   ip: string;
   country: string | null;
   device: string;
@@ -94,7 +93,7 @@ function cleanTime(value: unknown) {
 
 /** Record that `viewer` is playing video `id` right now. */
 export function recordWatching(
-  video: { id: string; title: string; sisOnly: boolean },
+  video: { id: string; title: string },
   viewerKey: string,
   viewer: Viewer,
   time: unknown,
@@ -106,7 +105,6 @@ export function recordWatching(
   records().set(key, {
     videoId: video.id,
     title: video.title,
-    sisOnly: video.sisOnly,
     ...viewer,
     position: cleanTime(time) ?? previous?.position ?? 0,
     duration: cleanTime(duration) ?? previous?.duration ?? null,
@@ -128,26 +126,17 @@ export function stopWatching(id: string, viewerKey: string, time: unknown) {
   scheduleSave();
 }
 
-/**
- * Live counts per video, split into the public list and Sis Movies. Sis
- * counts are only included when `includeSis` (the visitor has unlocked it).
- */
-export function watchingCounts(includeSis: boolean) {
+/** One count for the entire movie library. */
+export function watchingCounts() {
   const now = Date.now();
   const counts: Record<string, number> = {};
   let watch = 0;
-  let sis = 0;
   for (const record of records().values()) {
     if (!isLive(record, now)) continue;
-    if (record.sisOnly) {
-      if (!includeSis) continue;
-      sis += 1;
-    } else {
-      watch += 1;
-    }
+    watch += 1;
     counts[record.videoId] = (counts[record.videoId] ?? 0) + 1;
   }
-  return { counts, watch, sis: includeSis ? sis : null };
+  return { counts, watch };
 }
 
 /** The owner-only viewer log, live viewers first, then most recent. */
