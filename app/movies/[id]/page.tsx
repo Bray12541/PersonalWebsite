@@ -1,11 +1,14 @@
+/* eslint-disable @next/next/no-img-element */
+
 import type { Metadata } from "next";
-import { Download, Popcorn } from "lucide-react";
+import { Download, Play, Popcorn } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { LikeButton } from "@/components/public/LikeButton";
 import { MaintenancePage, maintenanceOn } from "@/components/public/MaintenancePage";
 import { MoviesShell } from "@/components/public/MoviesShell";
+import { ThemeText } from "@/components/public/ThemeText";
 import { VideoPlayer } from "@/components/public/VideoPlayer";
 import { getPublicVideo } from "@/lib/profile";
 import { mediaRemote, signedMediaUrl } from "@/lib/media";
@@ -15,6 +18,7 @@ import { partiesEnabled } from "@/lib/watch-party";
 export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
+type PageProps = Params & { searchParams: Promise<{ watch?: string | string[] }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { id } = await params;
@@ -22,15 +26,50 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return { title: video ? video.title : "Movies & more" };
 }
 
-export default async function WatchPage({ params }: Params) {
+export default async function WatchPage({ params, searchParams }: PageProps) {
   if (maintenanceOn()) return <MaintenancePage />;
 
   const { id } = await params;
+  const { watch } = await searchParams;
   const video = await getPublicVideo(id);
   if (!video) notFound();
 
-  await recordVideoView(video.id);
   const duration = formatDuration(video.durationSec);
+  // Ask how they want to watch before the movie opens (while parties are on).
+  if (watch !== "solo" && partiesEnabled()) {
+    return (
+      <MoviesShell prompt={`personal@localhost:~$ ./play "${video.title}" --how`} backHref="/movies" backLabel="cd ./movies">
+        <div className="dashboard-card watch-choice mx-auto max-w-3xl overflow-hidden">
+          {video.posterName ? (
+            <img src={`/movies/${video.id}/poster?v=2`} alt="" className="watch-choice-poster" />
+          ) : null}
+          <div className="relative p-6 text-center sm:p-10">
+            <p className="term-label">
+              <ThemeText hacker="// how do you want to watch?" bunny="How do you want to watch?" />
+            </p>
+            <h2 className="mt-2 text-[22px] font-semibold leading-tight text-[color:var(--term-bright)] sm:text-[26px]">
+              {video.title}
+            </h2>
+            {duration ? <p className="mt-1 text-[12px] text-[color:var(--term-muted)]">{duration}</p> : null}
+            <div className="mt-7 grid gap-3 sm:grid-cols-2">
+              <Link href={`/movies/${video.id}?watch=solo`} prefetch={false} className="watch-choice-option">
+                <Play className="h-6 w-6" aria-hidden="true" />
+                <span className="text-[15px] font-semibold">Watch by myself</span>
+                <span className="text-[12px] text-[color:var(--term-muted)]">Start the movie now</span>
+              </Link>
+              <Link href={`/party/start/${video.id}`} prefetch={false} className="watch-choice-option" data-party>
+                <Popcorn className="h-6 w-6" aria-hidden="true" />
+                <span className="text-[15px] font-semibold">Watch together</span>
+                <span className="text-[12px] text-[color:var(--term-muted)]">Get a link and watch in sync with friends</span>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </MoviesShell>
+    );
+  }
+
+  await recordVideoView(video.id);
   const type = video.fileName?.endsWith(".webm") ? "video/webm" : "video/mp4";
 
   return (
@@ -55,16 +94,6 @@ export default async function WatchPage({ params }: Params) {
               {video.title}
             </h2>
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-              {partiesEnabled() ? (
-                <Link
-                  href={`/party/start/${video.id}`}
-                  prefetch={false}
-                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-[color:var(--accent)]/40 bg-[color:var(--accent)]/10 px-3 text-[11px] text-[color:var(--term-bright)] transition hover:bg-[color:var(--accent)]/20"
-                >
-                  <Popcorn className="h-3.5 w-3.5" aria-hidden="true" />
-                  Watch together
-                </Link>
-              ) : null}
               <LikeButton
                 targetType="video"
                 targetId={video.id}

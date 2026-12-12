@@ -4603,3 +4603,64 @@ button.party-overlay {
     animation: none;
   }
 }
+
+/* "How do you want to watch?" before a movie opens. ----------------------- */
+
+.watch-choice {
+  position: relative;
+}
+
+.watch-choice-poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.22;
+  filter: blur(2px);
+  mask-image: linear-gradient(to bottom, #000 30%, transparent);
+}
+
+.watch-choice-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--term-line);
+  border-radius: 6px;
+  padding: 22px 16px;
+  color: var(--term-bright);
+  background: rgb(0 0 0 / 0.35);
+  transition:
+    border-color 150ms,
+    background 150ms,
+    transform 150ms;
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, rgb(0 0 0 / 0.35));
+    transform: translateY(-2px);
+  }
+
+  & svg {
+    color: var(--accent);
+  }
+}
+
+.dashboard-shell:not([data-theme="hacker"]) .watch-choice-option {
+  border-radius: 18px;
+  border-color: rgb(255 255 255 / 0.08);
+  background: rgb(10 18 40 / 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .watch-choice-option {
+    transition: none;
+  }
+
+  .watch-choice-option:hover,
+  .watch-choice-option:focus-visible {
+    transform: none;
+  }
+}
