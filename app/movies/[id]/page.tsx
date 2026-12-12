@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Download } from "lucide-react";
+import { Download, Popcorn } from "lucide-react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { LikeButton } from "@/components/public/LikeButton";
@@ -9,6 +10,7 @@ import { VideoPlayer } from "@/components/public/VideoPlayer";
 import { getPublicVideo } from "@/lib/profile";
 import { mediaRemote, signedMediaUrl } from "@/lib/media";
 import { formatDuration, recordVideoView } from "@/lib/videos";
+import { partiesEnabled } from "@/lib/watch-party";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +54,17 @@ export default async function WatchPage({ params }: Params) {
             <h2 className="text-[20px] font-semibold leading-tight text-[color:var(--term-bright)]">
               {video.title}
             </h2>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+              {partiesEnabled() ? (
+                <Link
+                  href={`/party/start/${video.id}`}
+                  prefetch={false}
+                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-[color:var(--accent)]/40 bg-[color:var(--accent)]/10 px-3 text-[11px] text-[color:var(--term-bright)] transition hover:bg-[color:var(--accent)]/20"
+                >
+                  <Popcorn className="h-3.5 w-3.5" aria-hidden="true" />
+                  Watch together
+                </Link>
+              ) : null}
               <LikeButton
                 targetType="video"
                 targetId={video.id}

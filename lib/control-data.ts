@@ -6,6 +6,7 @@ import { getGameActivity } from "@/lib/game-activity";
 import { getPresence, lastSeenText } from "@/lib/presence";
 import { getNowPlaying } from "@/lib/spotify";
 import { videoQueueState } from "@/lib/videos";
+import { listParties } from "@/lib/watch-party";
 
 // Reads and backups behind /api/control, for the Personal Control app only.
 
@@ -135,6 +136,7 @@ export async function getControlSnapshot() {
       presence: presence ? lastSeenText(presence) : null,
     },
     settings: readControlSettings(),
+    parties: listParties(),
     videos: videos.map((video) => ({
       ...video,
       converting: queue.converting.includes(video.id),

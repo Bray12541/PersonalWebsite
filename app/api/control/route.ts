@@ -12,6 +12,7 @@ import {
   restoreBackup,
 } from "@/lib/control-data";
 import { db } from "@/lib/db";
+import { closeParties, listParties } from "@/lib/watch-party";
 import { findWeatherPlace, resetWeatherCache } from "@/lib/weather";
 import { resetGameActivityCache } from "@/lib/game-activity";
 import { parseGameProcesses } from "@/lib/game-processes";
@@ -57,6 +58,7 @@ const actionSchema = z.discriminatedUnion("action", [
         customStatus: z.string().max(48).nullable(),
         customStatusUntil: z.number().int().nullable(),
         videoQueuePaused: z.boolean(),
+        partiesOff: z.boolean(),
       })
       .partial(),
   }),
@@ -68,6 +70,8 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("videos.cancel"), id: z.string().min(1).max(64) }),
   z.object({ action: z.literal("backup.export") }),
   z.object({ action: z.literal("design.get") }),
+  // Watch parties: end one by code, or all of them.
+  z.object({ action: z.literal("party.close"), code: z.string().max(20).optional() }),
   // The weather card's town ("" turns the card off). Kept private.
   z.object({ action: z.literal("weather.set"), place: z.string().trim().max(80) }),
   z.object({
@@ -135,6 +139,7 @@ export async function POST(request: Request) {
       const settings = writeControlSettings(input.patch);
       if (wasPaused && !settings.videoQueuePaused) resumeVideoQueue();
       if ("pauseGames" in input.patch) resetGameActivityCache();
+      if (settings.partiesOff) closeParties();
       revalidatePublic();
       return Response.json({ ok: true, settings });
     }
@@ -192,6 +197,11 @@ export async function POST(request: Request) {
         backgrounds: BACKGROUND_IDS,
         weatherPlace: readControlSettings().weatherPlace ?? "",
       });
+    }
+
+    case "party.close": {
+      const closed = closeParties(input.code);
+      return Response.json({ ok: true, closed, parties: listParties() });
     }
 
     case "weather.set": {

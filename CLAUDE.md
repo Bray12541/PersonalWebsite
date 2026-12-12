@@ -67,6 +67,16 @@ before finishing a change. Database work: `bun run db:migrate`, `bun run db:seed
   tab, and unset videos are sorted by title. Episodes titled
   "Series · S01E02 · Name" are grouped by series and season
   (`lib/episode-groups.ts`).
+  Watch parties (`lib/watch-party.ts`, `/party/start/[videoId]`,
+  `/party/[code]`, public `/api/party`): friends watch one public movie in
+  sync. Rooms live in memory only, end a minute after everyone leaves, and use
+  random codes; guests pick a nickname (guestbook filter, no links), never an
+  account. The host drives play, pause and seek (optionally anyone may pause),
+  can pass the remote or remove a guest, and starts with a 3-2-1 countdown;
+  guests can ask everyone to "wait for me" (rate limited). There is no chat
+  and no reactions, on purpose. Owner-side: the app's Live tab lists rooms
+  from the snapshot, ends them (`party.close`) and turns parties off
+  (`partiesOff` in control settings).
   `/movies?tab=suggestions` lists visitor suggestions (`MovieSuggestion`:
   open / added / declined, managed in the app's Suggestions tab).
 - Split hosting (`deploy/MOVING.md`): with `MEDIA_URL` and `MEDIA_SECRET` set,
@@ -115,7 +125,7 @@ before finishing a change. Database work: `bun run db:migrate`, `bun run db:seed
   through the `design.get`, `design.update` and `profile.update` actions.
   It also owns
   `.data/control-settings.json` (maintenance mode, pause games, pause live
-  Spotify, custom status, pause video queue, the weather town), which `lib/presence.ts`,
+  Spotify, custom status, pause video queue, watch parties off, the weather town), which `lib/presence.ts`,
   `lib/game-activity.ts`, `lib/spotify.ts`, `lib/videos.ts` and the public
   pages read. `lib/control-data.ts` holds its reads, backup and restore.
 - Keep `lib/validation.ts` free of React and icon imports — it is shared by forms.
@@ -146,7 +156,8 @@ site. Hub access keys and the control key are secrets: never log them.
   background music player, boot screen, like buttons (`LikeButton`), the
   open-apps panel (`TaskList`), the Movies player (`VideoPlayer`, which
   remembers each visitor's position in localStorage only), the
-  Movies suggestion form (`SuggestionForm`), the live "watching now" badges
+  Movies suggestion form (`SuggestionForm`), the watch party room
+  (`PartyRoom`), the live "watching now" badges
   (`WatchingNow`), the "here now" count in the top bar (`OnlineNow`) and the
   effects layer (`TerminalFx`) are the only client components.
 - `TerminalFx` owns the interactive decoration: cursor spotlight, panel tilt,

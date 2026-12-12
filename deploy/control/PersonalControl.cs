@@ -628,6 +628,9 @@ namespace PersonalControl
         volatile bool userStopped;    // stopped on purpose: don't auto-restart or alert
         volatile bool backingUp;
         bool checking, fetching, reallyExit, settingUp;
+        CheckBox partiesOn;
+        ListBox partyList;
+        Label partyNote;
         DateTime lastPublicCheck = DateTime.MinValue;
         int publicStatus = -1;
         bool? lastWebUp;
@@ -1004,7 +1007,64 @@ namespace PersonalControl
             gameTitleBox.MaxLength = 80;
             AddButton(games, "Add to game list", 452, 96, 160, delegate { AddGame(); }, true);
 
-            apiNotice = AddLabel(page, "", 20, 552, Ui.Amber, Ui.Small);
+            // Watch parties: rooms live in the site's memory; this lists and ends them.
+            page.AutoScroll = true;
+            var parties = AddCard(page, 20, 552, ContentWidth, 196, "Watch parties");
+            partiesOn = AddCheck(parties, "Allow watch parties (the Watch together button on movies)", 12, 30, delegate
+            {
+                PostSettings(new Dictionary<string, object> { { "partiesOff", !partiesOn.Checked } },
+                    partiesOn.Checked ? "Watch parties are on." : "Watch parties are off; running parties were ended.");
+            });
+            partyList = new ListBox { Location = new Point(12, 58), Size = new Size(ContentWidth - 24, 92), BackColor = Ui.Back, ForeColor = Ui.Text, BorderStyle = BorderStyle.FixedSingle, IntegralHeight = false };
+            parties.Controls.Add(partyList);
+            AddSmallButton(parties, "End selected party", 12, 158, 150, delegate { CloseParty(false); });
+            AddSmallButton(parties, "End all parties", 170, 158, 130, delegate { CloseParty(true); });
+            partyNote = AddLabel(parties, "No parties right now.", 312, 162, Ui.Muted, Ui.Small);
+
+            apiNotice = AddLabel(page, "", 20, 758, Ui.Amber, Ui.Small);
+            page.Controls.Add(new Panel { Location = new Point(20, 780), Size = new Size(1, 10) });
+        }
+
+        class PartyChoice
+        {
+            public string Code, Text;
+            public override string ToString() { return Text; }
+        }
+
+        void ShowParties(object[] parties)
+        {
+            var selected = partyList.SelectedItem as PartyChoice;
+            partyList.BeginUpdate();
+            partyList.Items.Clear();
+            foreach (var item in parties.OfType<Dictionary<string, object>>())
+            {
+                var members = Json.Arr(item, "members").Select(m => Convert.ToString(m)).ToList();
+                long position = Json.Num(item, "position");
+                var started = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(Json.Num(item, "createdAt")).ToLocalTime();
+                var text = (Json.Str(item, "title") ?? "?") + "  ·  " + members.Count + " watching (" + string.Join(", ", members) + ")"
+                    + "  ·  " + (Json.Bool(item, "playing") ? "playing " : "paused ") + Clock(position)
+                    + "  ·  host " + (Json.Str(item, "host") ?? "none") + "  ·  since " + started.ToString("h:mm tt");
+                var choice = new PartyChoice { Code = Json.Str(item, "code"), Text = text };
+                partyList.Items.Add(choice);
+                if (selected != null && selected.Code == choice.Code) partyList.SelectedItem = choice;
+            }
+            partyList.EndUpdate();
+            partyNote.Text = parties.Length == 0 ? "No parties right now." : parties.Length == 1 ? "1 party running." : parties.Length + " parties running.";
+        }
+
+        void CloseParty(bool all)
+        {
+            var picked = partyList.SelectedItem as PartyChoice;
+            if (!all && picked == null) { MessageBox.Show("Pick a party in the list first.", "Watch parties"); return; }
+            if (all && partyList.Items.Count == 0) return;
+            if (MessageBox.Show(all ? "End every watch party? Everyone in them will be sent out." : "End this party? Everyone in it will be sent out.", "Watch parties", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+            var payload = new Dictionary<string, object> { { "action", "party.close" } };
+            if (!all) payload["code"] = picked.Code;
+            RunApi(all ? "Ending all watch parties" : "Ending the party", payload, delegate (Dictionary<string, object> result)
+            {
+                ShowParties(Json.Arr(result, "parties"));
+                Log(all ? "Ended all watch parties." : "Ended the party.");
+            });
         }
 
         class AppChoice
@@ -2045,8 +2105,10 @@ namespace PersonalControl
             hideSpotify.Checked = Json.Bool(site_, "hideSpotify");
             maintenance.Checked = Json.Bool(site_, "maintenance");
             pauseQueue.Checked = Json.Bool(site_, "videoQueuePaused");
+            partiesOn.Checked = !Json.Bool(site_, "partiesOff");
             if (!maintenanceMessage.Focused) maintenanceMessage.Text = Json.Str(site_, "maintenanceMessage") ?? "";
             settingUp = false;
+            ShowParties(Json.Arr(data, "parties"));
             var custom = Json.Str(site_, "customStatus");
             long until = Json.Num(site_, "customStatusUntil");
             customStatusNow.Text = custom == null ? "No custom status." : "Now: \"" + custom + "\"" +
